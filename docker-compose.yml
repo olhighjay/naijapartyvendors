@@ -1,0 +1,79 @@
+services:
+  db:
+    image: postgres:16
+    restart: unless-stopped
+    ports:
+      - "5432:5432"
+    environment:
+      POSTGRES_USER: naija
+      POSTGRES_PASSWORD: naija
+      POSTGRES_DB: naija_party_vendors
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U naija -d naija_party_vendors"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  web:
+    build:
+      context: .
+      target: development
+    restart: unless-stopped
+    labels:
+      - com.naija.logs=app
+    ports:
+      - "3000:3000"
+    environment:
+      DATABASE_URL: ${DATABASE_URL:-postgresql://naija:naija@db:5432/naija_party_vendors?schema=public}
+      SESSION_SECRET: ${SESSION_SECRET:-dev-session-secret-at-least-32-characters}
+      AUTH_SECRET: ${AUTH_SECRET:-dev-session-secret-at-least-32-characters}
+      SEED_SUPER_ADMIN_EMAIL: ${SEED_SUPER_ADMIN_EMAIL:-admin@example.com}
+      SEED_SUPER_ADMIN_PASSWORD: ${SEED_SUPER_ADMIN_PASSWORD:-change-me-at-least-10-chars}
+      SEED_SUPER_ADMIN_NAME: ${SEED_SUPER_ADMIN_NAME:-Super Admin}
+      APP_URL: ${APP_URL:-http://localhost:3000}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASS: ${SMTP_PASS:-}
+      SMTP_FROM: ${SMTP_FROM:-}
+      WHATSAPP_TOKEN: ${WHATSAPP_TOKEN:-}
+      WHATSAPP_PHONE_NUMBER_ID: ${WHATSAPP_PHONE_NUMBER_ID:-}
+      WHATSAPP_API_VERSION: ${WHATSAPP_API_VERSION:-v21.0}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      NEXT_PUBLIC_GOOGLE_CLIENT_ID: ${NEXT_PUBLIC_GOOGLE_CLIENT_ID:-}
+      NEXT_PUBLIC_GA_MEASUREMENT_ID: ${NEXT_PUBLIC_GA_MEASUREMENT_ID:-}
+      GA_PROPERTY_ID: ${GA_PROPERTY_ID:-}
+      GA_SERVICE_ACCOUNT_JSON: ${GA_SERVICE_ACCOUNT_JSON:-}
+      MAPBOX_ACCESS_TOKEN: ${MAPBOX_ACCESS_TOKEN:-}
+    volumes:
+      - .:/app
+      - web_node_modules:/app/node_modules
+      - uploads_data:/app/uploads
+    depends_on:
+      db:
+        condition: service_healthy
+
+  # Optional: ship `web` stdout JSON logs to Axiom (free Personal tier works).
+  # 1. Create dataset + ingest API token at https://app.axiom.co
+  # 2. Set AXIOM_TOKEN + AXIOM_DATASET in .env
+  # 3. docker compose --profile axiom up -d
+  vector:
+    image: timberio/vector:0.59.0-alpine
+    profiles: ["axiom"]
+    restart: unless-stopped
+    environment:
+      AXIOM_TOKEN: ${AXIOM_TOKEN:?Set AXIOM_TOKEN in .env}
+      AXIOM_DATASET: ${AXIOM_DATASET:?Set AXIOM_DATASET in .env}
+      AXIOM_REGION: ${AXIOM_REGION:-us-east-1.aws.edge.axiom.co}
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - ./vector/vector.yaml:/etc/vector/vector.yaml:ro
+    depends_on:
+      - web
+
+volumes:
+  pgdata:
+  web_node_modules:
+  uploads_data:

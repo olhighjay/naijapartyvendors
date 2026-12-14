@@ -1,0 +1,374 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum AdminRole {
+  SUPER_ADMIN
+  ADMIN
+  SUPPORT
+}
+
+enum AdminStatus {
+  /** Invited by email; cannot sign in until they set a password */
+  INVITED
+  ACTIVE
+  DISABLED
+}
+
+enum AdminAuthTokenType {
+  INVITE
+  PASSWORD_RESET
+  PASSWORD_CHANGE_CANCEL
+}
+
+enum VendorStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  SUSPENDED
+}
+
+enum RatingStatus {
+  PUBLISHED
+  FLAGGED
+  DELETED
+}
+
+enum RatingFlagReason {
+  UNTRUE
+  MISLEADING
+  SPAM
+  OTHER
+}
+
+enum ReviewerStatus {
+  ACTIVE
+  BANNED
+}
+
+enum ActivityEventType {
+  PROFILE_VIEW
+  WHATSAPP_CLICK
+}
+
+enum VerificationChannel {
+  EMAIL
+  WHATSAPP
+}
+
+enum SupportTicketStatus {
+  OPEN
+  AWAITING_CUSTOMER
+  AWAITING_SUPPORT
+  CLOSED
+}
+
+enum SupportMessageAuthor {
+  CUSTOMER
+  SUPPORT
+  SYSTEM
+}
+
+/** Who performed an audited action */
+enum AuditActorType {
+  ADMIN
+  PUBLIC
+  REVIEWER
+  SYSTEM
+}
+
+model AdminUser {
+  id           String      @id @default(cuid())
+  name         String
+  email        String      @unique
+  passwordHash String
+  role         AdminRole
+  status       AdminStatus @default(ACTIVE)
+  /** Public path to profile photo, e.g. /uploads/media/admins/{id}/{uuid}.jpg */
+  avatarPath   String?
+  /** Optional note from the inviter (internal users only) */
+  note         String?
+  invitedAt    DateTime?
+  activatedAt  DateTime?
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+
+  reviewedVendors Vendor[] @relation("VendorReviewedBy")
+  authTokens      AdminAuthToken[]
+  flaggedRatings  Rating[] @relation("RatingFlaggedBy")
+  assignedTickets SupportTicket[] @relation("SupportTicketAssignee")
+  closedTickets   SupportTicket[] @relation("SupportTicketClosedBy")
+  supportMessages SupportMessage[] @relation("SupportMessageAdmin")
+  auditLogs       AuditLog[] @relation("AuditLogActorAdmin")
+}
+
+/** One-time tokens for invite activation, forgot-password, and password-change cancel. */
+model AdminAuthToken {
+  id                   String             @id @default(cuid())
+  adminId              String
+  type                 AdminAuthTokenType
+  token                String             @unique
+  expiresAt            DateTime
+  usedAt               DateTime?
+  /** For PASSWORD_CHANGE_CANCEL: previous hash to restore if the user cancels */
+  previousPasswordHash String?
+  createdAt            DateTime           @default(now())
+
+  admin AdminUser @relation(fields: [adminId], references: [id], onDelete: Cascade)
+
+  @@index([adminId, type])
+}
+
+model Category {
+  id          String   @id @default(cuid())
+  name        String
+  slug        String   @unique
+  description String   @default("")
+  sortOrder   Int      @default(0)
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  vendors Vendor[]
+}
+
+model Vendor {
+  id                  String       @id @default(cuid())
+  businessName        String
+  slug                String       @unique
+  description         String
+  status              VendorStatus @default(PENDING)
+  rejectionReason     String?
+  state               String
+  lga                 String       @default("")
+  city                String       @default("")
+  address             String?
+  /** Set from address suggestion pick, else LGA centroid fallback. */
+  latitude            Float?
+  longitude           Float?
+  whatsappNumber      String
+  email               String?
+  priceNote           String?
+  minPrice            Int?
+  maxPrice            Int?
+  services            String[]     @default([])
+  instagram           String?
+  website             String?
+  logoPath            String?
+  emailVerifiedAt     DateTime?
+  whatsappVerifiedAt  DateTime?
+  ratingAverage       Float        @default(0)
+  ratingCount         Int          @default(0)
+  viewCount           Int          @default(0)
+  whatsappClickCount  Int          @default(0)
+  approvedAt          DateTime?
+  createdAt           DateTime     @default(now())
+  updatedAt           DateTime     @updatedAt
+
+  categoryId   String
+  category     Category   @relation(fields: [categoryId], references: [id])
+  reviewedById String?
+  reviewedBy   AdminUser? @relation("VendorReviewedBy", fields: [reviewedById], references: [id])
+
+  images         VendorImage[]
+  videos         VendorVideo[]
+  ratings        Rating[]
+  activity       ActivityEvent[]
+  verifications  VendorVerification[]
+
+  @@index([status])
+  @@index([state])
+  @@index([categoryId])
+  @@index([status, approvedAt])
+  @@index([status, latitude, longitude])
+}
+
+model VendorImage {
+  id          String   @id @default(cuid())
+  storagePath String
+  altText     String   @default("")
+  sortOrder   Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  vendorId String
+  vendor   Vendor @relation(fields: [vendorId], references: [id], onDelete: Cascade)
+
+  @@index([vendorId, sortOrder])
+}
+
+/** Short promo clips (max 2 per vendor, ≤10s each). */
+model VendorVideo {
+  id               String   @id @default(cuid())
+  storagePath      String
+  /** Measured duration in seconds at upload time. */
+  durationSeconds  Float
+  sortOrder        Int      @default(0)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  vendorId String
+  vendor   Vendor @relation(fields: [vendorId], references: [id], onDelete: Cascade)
+
+  @@index([vendorId, sortOrder])
+}
+
+model VendorVerification {
+  id        String              @id @default(cuid())
+  token     String              @unique
+  channel   VerificationChannel
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime            @default(now())
+
+  vendorId String
+  vendor   Vendor @relation(fields: [vendorId], references: [id], onDelete: Cascade)
+
+  @@index([vendorId, channel])
+  @@index([expiresAt])
+}
+
+/** Google-authenticated person who can leave vendor reviews. */
+model Reviewer {
+  id         String         @id @default(cuid())
+  email      String         @unique
+  name       String
+  googleSub  String         @unique
+  status     ReviewerStatus @default(ACTIVE)
+  bannedAt   DateTime?
+  banReason  String?
+  createdAt  DateTime       @default(now())
+  updatedAt  DateTime       @updatedAt
+
+  ratings Rating[]
+}
+
+model Rating {
+  id         String            @id @default(cuid())
+  score      Int
+  comment    String?
+  status     RatingStatus      @default(PUBLISHED)
+  flagReason RatingFlagReason?
+  flaggedAt  DateTime?
+  deletedAt  DateTime?
+  createdAt  DateTime          @default(now())
+  updatedAt  DateTime          @updatedAt
+
+  vendorId String
+  vendor   Vendor @relation(fields: [vendorId], references: [id], onDelete: Cascade)
+
+  reviewerId String
+  reviewer   Reviewer @relation(fields: [reviewerId], references: [id], onDelete: Cascade)
+
+  flaggedById String?
+  flaggedBy   AdminUser? @relation("RatingFlaggedBy", fields: [flaggedById], references: [id], onDelete: SetNull)
+
+  @@unique([vendorId, reviewerId])
+  @@index([vendorId, status, createdAt])
+  @@index([reviewerId])
+}
+
+model ActivityEvent {
+  id        String            @id @default(cuid())
+  type      ActivityEventType
+  createdAt DateTime          @default(now())
+
+  vendorId String
+  vendor   Vendor @relation(fields: [vendorId], references: [id], onDelete: Cascade)
+
+  @@index([vendorId, type, createdAt])
+  @@index([type, createdAt])
+}
+
+model SiteSetting {
+  id        String   @id @default(cuid())
+  key       String   @unique
+  value     String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+/** Public support ticket — customer can keep email-replying until CLOSED. */
+model SupportTicket {
+  id             String              @id @default(cuid())
+  /** Opaque token used in Reply-To addresses and public ticket URLs */
+  publicToken    String              @unique
+  subject        String
+  requesterName  String
+  requesterEmail String
+  status         SupportTicketStatus @default(OPEN)
+  lastMessageAt  DateTime            @default(now())
+  closedAt       DateTime?
+  createdAt      DateTime            @default(now())
+  updatedAt      DateTime            @updatedAt
+
+  assignedToId String?
+  assignedTo   AdminUser? @relation("SupportTicketAssignee", fields: [assignedToId], references: [id], onDelete: SetNull)
+
+  closedById String?
+  closedBy   AdminUser? @relation("SupportTicketClosedBy", fields: [closedById], references: [id], onDelete: SetNull)
+
+  messages SupportMessage[]
+
+  @@index([status, lastMessageAt])
+  @@index([requesterEmail])
+  @@index([assignedToId])
+}
+
+model SupportMessage {
+  id             String               @id @default(cuid())
+  body           String
+  authorType     SupportMessageAuthor
+  authorName     String
+  /** RFC Message-ID for email threading */
+  emailMessageId String?              @unique
+  createdAt      DateTime             @default(now())
+
+  ticketId String
+  ticket   SupportTicket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+
+  authorAdminId String?
+  authorAdmin   AdminUser? @relation("SupportMessageAdmin", fields: [authorAdminId], references: [id], onDelete: SetNull)
+
+  @@index([ticketId, createdAt])
+}
+
+/**
+ * Append-only audit trail for mutations across admin + public flows.
+ * Never store passwords or secrets in metadata.
+ */
+model AuditLog {
+  id         String         @id @default(cuid())
+  /** Namespaced action key, e.g. vendor.approve (internal). */
+  action     String
+  /** Human-readable description of what changed. */
+  whatChanged String
+  /** Previous value, when applicable. */
+  from        String?
+  /** New value, when applicable. */
+  to          String?
+  actorType  AuditActorType
+  /** Snapshot label (email/name) so history survives account changes */
+  actorLabel String?
+  entityType String?
+  entityId   String?
+  metadata   Json?
+  ip         String?
+  userAgent  String?
+  createdAt  DateTime       @default(now())
+
+  actorAdminId String?
+  actorAdmin   AdminUser? @relation("AuditLogActorAdmin", fields: [actorAdminId], references: [id], onDelete: SetNull)
+
+  @@index([createdAt])
+  @@index([action, createdAt])
+  @@index([whatChanged, createdAt])
+  @@index([entityType, entityId])
+  @@index([actorAdminId, createdAt])
+  @@index([actorType, createdAt])
+}

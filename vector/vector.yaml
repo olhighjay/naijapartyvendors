@@ -1,0 +1,37 @@
+# Ships Docker container stdout/stderr to Axiom.
+# Start with: docker compose --profile axiom up -d
+# Requires AXIOM_TOKEN + AXIOM_DATASET in .env (see .env.example).
+
+sources:
+  docker_logs:
+    type: docker_logs
+    docker_host: unix:///var/run/docker.sock
+    # Matches the label on the `web` service in docker-compose.yml.
+    include_labels:
+      - com.naija.logs=app
+
+transforms:
+  enrich:
+    type: remap
+    inputs:
+      - docker_logs
+    source: |
+      ._time = del(.timestamp)
+
+      # Promote structured JSON lines from the app logger into top-level fields.
+      if is_string(.message) {
+        parsed, err = parse_json(.message)
+        if err == null && is_object(parsed) {
+          . = merge!(., parsed)
+        }
+      }
+
+sinks:
+  axiom:
+    type: axiom
+    inputs:
+      - enrich
+    dataset: ${AXIOM_DATASET}
+    token: ${AXIOM_TOKEN}
+    # Domain only (no https://). Personal free tier is US.
+    region: ${AXIOM_REGION:-us-east-1.aws.edge.axiom.co}

@@ -1,0 +1,32 @@
+import { AdminNavProvider } from "@/components/admin/admin-nav";
+import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
+import { AdminScrollLock } from "@/components/admin/AdminScrollLock";
+import { AdminSidebar } from "@/components/admin/AdminSidebar";
+import { requireAdmin } from "@/lib/auth";
+
+export const dynamic = "force-dynamic";
+
+export default async function AdminDashboardLayout({
+  children,
+}: Readonly<{
+  children: React.ReactNode;
+}>) {
+  const admin = await requireAdmin();
+
+  return (
+    // overflow-clip (not hidden): scrollIntoView must not treat this shell as a
+    // scrollport — that was dragging sidebar/header off-screen on long forms.
+    <AdminNavProvider>
+      <div className="admin-shell fixed inset-0 flex max-w-[100vw] overflow-clip bg-admin-bg">
+        <AdminScrollLock />
+        <AdminSidebar admin={admin} />
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-clip bg-white">
+          <AdminPageHeader admin={admin} />
+          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 sm:p-6 lg:p-8">
+            {children}
+          </div>
+        </div>
+      </div>
+    </AdminNavProvider>
+  );
+}

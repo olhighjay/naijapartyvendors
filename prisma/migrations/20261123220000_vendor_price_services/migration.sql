@@ -1,0 +1,4 @@
+-- AlterTable
+ALTER TABLE "Vendor" ADD COLUMN "minPrice" INTEGER,
+ADD COLUMN "maxPrice" INTEGER,
+ADD COLUMN "services" TEXT[] DEFAULT ARRAY[]::TEXT[];
