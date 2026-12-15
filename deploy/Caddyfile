@@ -1,0 +1,7 @@
+# Replace your.domain.com with the go54 domain pointed at this VPS.
+# Install Caddy, then: sudo cp deploy/Caddyfile /etc/caddy/Caddyfile && sudo systemctl reload caddy
+
+https://naijapartyvendors.com {
+	encode gzip zstd
+	reverse_proxy 127.0.0.1:3000
+}

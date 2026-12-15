@@ -53,14 +53,11 @@ App logs are JSON on stdout. To ship the `web` container to [Axiom](https://app.
 
 Query in Axiom by `level`, `msg`, `requestId`, etc. Admin → Audit trail stays the source of truth for who changed business data.
 
-### Production-style image
+### Production (Namecheap VPS)
 
-```bash
-docker compose build --build-arg …   # or:
-docker build --target production -t naija-party-vendors .
-```
+Production runs **without Docker** on the VPS (Node + Postgres + Caddy) with media on **Cloudflare R2**. See [DEPLOY.md](./DEPLOY.md).
 
-The Compose `web` service uses the `development` target by default. Switch `target: production` in `docker-compose.yml` when you want the built image.
+Docker Compose remains the recommended local/dev workflow.
 
 ## Run on the host (optional)
 

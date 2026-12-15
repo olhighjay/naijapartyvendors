@@ -1,0 +1,20 @@
+[Unit]
+Description=Naija Party Vendors (Next.js)
+After=network.target postgresql.service
+Wants=postgresql.service
+
+[Service]
+Type=simple
+User=www-data
+Group=www-data
+WorkingDirectory=/var/www/naija-party-vendors
+EnvironmentFile=/var/www/naija-party-vendors/.env
+Environment=NODE_ENV=production
+ExecStart=/usr/bin/npm run start -- -H 127.0.0.1 -p 3000
+Restart=on-failure
+RestartSec=5
+# Soft cap helps avoid OOM-killing the whole host on 1GB VPS
+MemoryMax=512M
+
+[Install]
+WantedBy=multi-user.target

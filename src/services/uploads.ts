@@ -2,6 +2,13 @@ import { randomUUID } from "node:crypto";
 import { mkdir, rm, unlink, writeFile } from "node:fs/promises";
 import path from "node:path";
 import {
+  deleteObjectByKey,
+  deleteObjectsByPrefix,
+  isObjectStorageEnabled,
+  objectKeyFromStoragePath,
+  putObject,
+} from "@/services/object-storage";
+import {
   MAX_IMAGE_BYTES,
   MAX_VENDOR_IMAGES,
   MAX_VENDOR_VIDEOS,
@@ -13,10 +20,10 @@ import {
 import { readVideoDurationSeconds } from "@/utils/video-duration";
 
 /**
- * Files live outside the executable code, under `uploads/media/{vendorId}/`
- * (project root). `storagePath` in the database is the public URL path that
- * the `/uploads/media/[...path]` route serves, e.g.
- * `/uploads/media/{vendorId}/{uuid}.jpg`, so it can be used directly as <img src>.
+ * Local files live under `uploads/media/{vendorId}/`.
+ * With R2/S3 configured, objects are stored remotely and `storagePath` is a
+ * public absolute URL. Locally, `storagePath` is `/uploads/media/...` served
+ * by the `/uploads/media/[...path]` route.
  */
 export const UPLOADS_ROOT = path.join(/* turbopackIgnore: true */ process.cwd(), "uploads");
 
@@ -96,24 +103,60 @@ export async function prepareImages(
   return { images, errors };
 }
 
+function assertSafeId(id: string, label: string) {
+  if (!/^[a-zA-Z0-9_-]+$/.test(id)) throw new Error(`Invalid ${label}.`);
+}
+
 function vendorDir(vendorId: string) {
-  if (!/^[a-zA-Z0-9_-]+$/.test(vendorId)) throw new Error("Invalid vendor id.");
+  assertSafeId(vendorId, "vendor id");
   return path.join(UPLOADS_ROOT, "media", vendorId);
+}
+
+function mediaKey(vendorId: string, fileName: string) {
+  assertSafeId(vendorId, "vendor id");
+  return `media/${vendorId}/${fileName}`;
+}
+
+function adminMediaKey(adminId: string, fileName: string) {
+  assertSafeId(adminId, "admin id");
+  return `media/admins/${adminId}/${fileName}`;
+}
+
+async function writeMediaObject(input: {
+  key: string;
+  localRelativePath: string;
+  body: Buffer;
+  contentType: string;
+}): Promise<string> {
+  if (isObjectStorageEnabled()) {
+    return putObject({
+      key: input.key,
+      body: input.body,
+      contentType: input.contentType,
+    });
+  }
+  const abs = path.join(UPLOADS_ROOT, input.localRelativePath);
+  await mkdir(path.dirname(abs), { recursive: true });
+  await writeFile(abs, input.body);
+  return `/uploads/${input.localRelativePath.replace(/\\/g, "/")}`;
 }
 
 /** Write prepared images; a failing file does not stop the others. */
 export async function saveImages(vendorId: string, images: PreparedImage[]) {
-  const dir = vendorDir(vendorId);
   const saved: string[] = [];
   const errors: string[] = [];
   if (images.length === 0) return { saved, errors };
 
-  await mkdir(dir, { recursive: true });
   for (const img of images) {
     const name = `${randomUUID()}.${EXT[img.type]}`;
     try {
-      await writeFile(path.join(dir, name), img.buffer);
-      saved.push(`/uploads/media/${vendorId}/${name}`);
+      const storagePath = await writeMediaObject({
+        key: mediaKey(vendorId, name),
+        localRelativePath: `media/${vendorId}/${name}`,
+        body: img.buffer,
+        contentType: img.type,
+      });
+      saved.push(storagePath);
     } catch (err) {
       console.error(err);
       errors.push(`${img.originalName}: could not be saved.`);
@@ -207,18 +250,21 @@ export async function prepareVideos(
 
 /** Write prepared videos; a failing file does not stop the others. */
 export async function saveVideos(vendorId: string, videos: PreparedVideo[]) {
-  const dir = vendorDir(vendorId);
   const saved: { storagePath: string; durationSeconds: number }[] = [];
   const errors: string[] = [];
   if (videos.length === 0) return { saved, errors };
 
-  await mkdir(dir, { recursive: true });
   for (const video of videos) {
     const name = `${randomUUID()}.${VIDEO_EXT[video.type]}`;
     try {
-      await writeFile(path.join(dir, name), video.buffer);
+      const storagePath = await writeMediaObject({
+        key: mediaKey(vendorId, name),
+        localRelativePath: `media/${vendorId}/${name}`,
+        body: video.buffer,
+        contentType: video.type,
+      });
       saved.push({
-        storagePath: `/uploads/media/${vendorId}/${name}`,
+        storagePath,
         durationSeconds: video.durationSeconds,
       });
     } catch (err) {
@@ -229,43 +275,55 @@ export async function saveVideos(vendorId: string, videos: PreparedVideo[]) {
   return { saved, errors };
 }
 
-/** Resolve a storagePath to an absolute path, refusing anything outside the root. */
+/** Resolve a local storagePath to an absolute path, refusing anything outside the root. */
 export function resolveStoragePath(storagePath: string): string | null {
+  if (/^https?:\/\//i.test(storagePath)) return null;
   const relative = storagePath.replace(/^\/?uploads\//, "");
   const abs = path.resolve(UPLOADS_ROOT, relative);
   return abs.startsWith(UPLOADS_ROOT + path.sep) ? abs : null;
 }
 
 export async function deleteStoredFile(storagePath: string) {
+  const objectKey = objectKeyFromStoragePath(storagePath);
+  if (objectKey) {
+    await deleteObjectByKey(objectKey);
+    return;
+  }
   const abs = resolveStoragePath(storagePath);
   if (!abs) return;
   await unlink(abs).catch(() => undefined);
 }
 
 export async function deleteVendorUploads(vendorId: string) {
+  assertSafeId(vendorId, "vendor id");
+  if (isObjectStorageEnabled()) {
+    await deleteObjectsByPrefix(`media/${vendorId}/`);
+  }
   await rm(vendorDir(vendorId), { recursive: true, force: true }).catch(() => undefined);
 }
 
 function adminAvatarDir(adminId: string) {
-  if (!/^[a-zA-Z0-9_-]+$/.test(adminId)) throw new Error("Invalid admin id.");
-  // Served by the existing /uploads/media/[...path] route
+  assertSafeId(adminId, "admin id");
   return path.join(UPLOADS_ROOT, "media", "admins", adminId);
 }
 
 /**
  * Save one profile photo for an admin.
- * Returns the public `/uploads/media/admins/{id}/…` path.
+ * Returns a public URL (R2) or `/uploads/media/admins/{id}/…` path (local).
  */
 export async function saveAdminAvatar(
   adminId: string,
   image: PreparedImage,
 ): Promise<{ path: string } | { error: string }> {
-  const dir = adminAvatarDir(adminId);
-  await mkdir(dir, { recursive: true });
   const name = `${randomUUID()}.${EXT[image.type]}`;
   try {
-    await writeFile(path.join(dir, name), image.buffer);
-    return { path: `/uploads/media/admins/${adminId}/${name}` };
+    const storagePath = await writeMediaObject({
+      key: adminMediaKey(adminId, name),
+      localRelativePath: `media/admins/${adminId}/${name}`,
+      body: image.buffer,
+      contentType: image.type,
+    });
+    return { path: storagePath };
   } catch (err) {
     console.error(err);
     return { error: `${image.originalName}: could not be saved.` };
@@ -273,5 +331,9 @@ export async function saveAdminAvatar(
 }
 
 export async function deleteAdminUploads(adminId: string) {
+  assertSafeId(adminId, "admin id");
+  if (isObjectStorageEnabled()) {
+    await deleteObjectsByPrefix(`media/admins/${adminId}/`);
+  }
   await rm(adminAvatarDir(adminId), { recursive: true, force: true }).catch(() => undefined);
 }
