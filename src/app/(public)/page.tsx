@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { LandingFaq } from "@/components/landing/LandingFaq";
 import { LandingHeroSearch } from "@/components/landing/LandingHeroSearch";
@@ -6,6 +7,20 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import { getSettings } from "@/services/settings";
 import { listActiveCategories } from "@/services/categories";
 import { listRecentlyApproved, searchPublicVendors } from "@/services/vendors";
+
+export async function generateMetadata(): Promise<Metadata> {
+  const settings = await getSettings();
+  return {
+    title: settings.siteName,
+    description: settings.heroSupportingSentence,
+    alternates: { canonical: "/" },
+    openGraph: {
+      title: settings.siteName,
+      description: settings.heroSupportingSentence,
+      url: "/",
+    },
+  };
+}
 
 const HOW_IT_WORKS = [
   {

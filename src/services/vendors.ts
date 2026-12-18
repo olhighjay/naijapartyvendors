@@ -266,6 +266,15 @@ export async function getPublicVendorBySlug(
   });
 }
 
+/** Slugs + timestamps for the public sitemap. */
+export async function listApprovedVendorsForSitemap() {
+  return prisma.vendor.findMany({
+    where: { status: "APPROVED" },
+    select: { slug: true, updatedAt: true },
+    orderBy: { updatedAt: "desc" },
+  });
+}
+
 /** Recently approved vendors for the home page. */
 export async function listRecentlyApproved(limit = 6) {
   return prisma.vendor.findMany({

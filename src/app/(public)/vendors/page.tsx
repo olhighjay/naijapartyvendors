@@ -1,9 +1,17 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { LandingHeroSearch } from "@/components/landing/LandingHeroSearch";
 import { VendorCard } from "@/components/vendors/VendorCard";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { listActiveCategories } from "@/services/categories";
 import { searchPublicVendors } from "@/services/vendors";
+
+export const metadata: Metadata = {
+  title: "Browse vendors",
+  description:
+    "Search approved party and event vendors across Nigeria by service, state, and city.",
+  alternates: { canonical: "/vendors" },
+};
 
 type VendorsPageProps = {
   searchParams: Promise<{

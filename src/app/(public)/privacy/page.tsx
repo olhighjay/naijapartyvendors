@@ -5,6 +5,7 @@ import { getSettings } from "@/services/settings";
 export const metadata: Metadata = {
   title: "Privacy policy",
   description: "How Naija Party Vendors uses cookies and handles personal information.",
+  alternates: { canonical: "/privacy" },
 };
 
 export default async function PrivacyPage() {

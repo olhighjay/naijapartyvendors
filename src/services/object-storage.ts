@@ -119,6 +119,29 @@ export async function getSignedObjectUrl(key: string, expiresInSeconds = 60 * 60
   );
 }
 
+/** Download object bytes (used for crawler-friendly Open Graph images). */
+export async function getObjectBytes(
+  key: string,
+): Promise<{ bytes: Buffer; contentType: string } | null> {
+  try {
+    const result = await getClient().send(
+      new GetObjectCommand({
+        Bucket: bucket(),
+        Key: key,
+      }),
+    );
+    if (!result.Body) return null;
+    const bytes = Buffer.from(await result.Body.transformToByteArray());
+    return {
+      bytes,
+      contentType: result.ContentType || "application/octet-stream",
+    };
+  } catch (err) {
+    console.error(err);
+    return null;
+  }
+}
+
 export async function deleteObjectByKey(key: string) {
   await getClient()
     .send(

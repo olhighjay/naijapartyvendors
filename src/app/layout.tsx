@@ -3,6 +3,7 @@ import { Sora, Syne } from "next/font/google";
 import { CookieConsentBanner } from "@/components/analytics/CookieConsentBanner";
 import { GaBridge } from "@/components/analytics/GaBridge";
 import { AppProviders } from "@/components/providers/AppProviders";
+import { getAppUrl } from "@/utils/app-url";
 import "./globals.css";
 
 const sora = Sora({
@@ -18,15 +19,45 @@ const syne = Syne({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL(getAppUrl()),
   title: {
     default: "Naija Party Vendors",
     template: "%s | Naija Party Vendors",
   },
   description:
     "A public directory of businesses that serve events and parties in Nigeria.",
+  applicationName: "Naija Party Vendors",
+  keywords: [
+    "Nigeria",
+    "party vendors",
+    "event vendors",
+    "caterers",
+    "photographers",
+    "event planners",
+  ],
   icons: {
     icon: "/images/logo.png",
     apple: "/images/logo.png",
+  },
+  openGraph: {
+    type: "website",
+    locale: "en_NG",
+    siteName: "Naija Party Vendors",
+    title: "Naija Party Vendors",
+    description:
+      "A public directory of businesses that serve events and parties in Nigeria.",
+    images: [{ url: "/images/logo.png", alt: "Naija Party Vendors" }],
+  },
+  twitter: {
+    card: "summary",
+    title: "Naija Party Vendors",
+    description:
+      "A public directory of businesses that serve events and parties in Nigeria.",
+    images: ["/images/logo.png"],
+  },
+  robots: {
+    index: true,
+    follow: true,
   },
 };
 

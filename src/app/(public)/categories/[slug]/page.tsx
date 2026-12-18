@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
@@ -10,6 +11,22 @@ type PageProps = {
   params: Promise<{ slug: string }>;
   searchParams: Promise<{ q?: string; state?: string; city?: string; page?: string }>;
 };
+
+export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
+  const { slug } = await params;
+  const category = await getCategoryBySlug(slug, { activeOnly: true });
+  if (!category) {
+    return { title: "Category not found", robots: { index: false, follow: false } };
+  }
+  const description =
+    category.description.trim() ||
+    `Browse approved ${category.name} vendors for parties and events in Nigeria.`;
+  return {
+    title: category.name,
+    description,
+    alternates: { canonical: `/categories/${encodeURIComponent(category.slug)}` },
+  };
+}
 
 async function CategoryContent({
   params,

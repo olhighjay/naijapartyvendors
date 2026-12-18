@@ -1,4 +1,11 @@
+import type { Metadata } from "next";
 import { SupportContactForm } from "@/components/support/SupportContactForm";
+
+export const metadata: Metadata = {
+  title: "Support",
+  description: "Contact Naija Party Vendors support. We reply by email.",
+  alternates: { canonical: "/support" },
+};
 
 export default function SupportPage() {
   return (

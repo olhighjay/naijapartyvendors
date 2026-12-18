@@ -5,6 +5,7 @@ import { getSettings } from "@/services/settings";
 export const metadata: Metadata = {
   title: "Terms of use",
   description: "Terms for using Naija Party Vendors as a visitor or vendor.",
+  alternates: { canonical: "/terms" },
 };
 
 export default async function TermsPage() {

@@ -1,5 +1,13 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { getSettings } from "@/services/settings";
+
+export const metadata: Metadata = {
+  title: "About",
+  description:
+    "Naija Party Vendors is a public directory of event and party businesses across Nigeria.",
+  alternates: { canonical: "/about" },
+};
 
 export default async function AboutPage() {
   const settings = await getSettings();

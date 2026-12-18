@@ -26,35 +26,48 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const { slug } = await params;
   const vendor = await getPublicVendorBySlug(slug);
   if (!vendor) {
-    return { title: "Vendor not found" };
+    return {
+      title: "Vendor not found",
+      robots: { index: false, follow: false },
+    };
   }
 
   const share = vendorSharePayload(vendor);
+  const keywords = [
+    vendor.businessName,
+    vendor.category.name,
+    vendor.city,
+    vendor.state,
+    "Nigeria",
+    "party vendors",
+    "event vendors",
+  ].filter((value): value is string => Boolean(value?.trim()));
 
   return {
     title: share.title,
     description: share.description,
+    keywords,
     alternates: { canonical: share.url },
+    robots: { index: true, follow: true },
     openGraph: {
       type: "website",
+      locale: "en_NG",
       url: share.url,
       title: share.title,
       description: share.description,
       siteName: "Naija Party Vendors",
-      images: share.imageUrl
-        ? [
-            {
-              url: share.imageUrl,
-              alt: `${vendor.businessName} cover`,
-            },
-          ]
-        : undefined,
+      images: [
+        {
+          url: share.imageUrl,
+          alt: `${vendor.businessName} cover`,
+        },
+      ],
     },
     twitter: {
-      card: share.imageUrl ? "summary_large_image" : "summary",
+      card: "summary_large_image",
       title: share.title,
       description: share.description,
-      images: share.imageUrl ? [share.imageUrl] : undefined,
+      images: [share.imageUrl],
     },
   };
 }
@@ -114,9 +127,39 @@ export default async function VendorProfilePage({ params }: PageProps) {
   const vendor = toPublicShopDetail(vendorRecord);
   const { banner, galleryImages } = resolveVendorBannerAndGallery(vendor.images);
   const share = vendorSharePayload(vendorRecord);
+  const jsonLd = {
+    "@context": "https://schema.org",
+    "@type": "LocalBusiness",
+    name: vendorRecord.businessName,
+    description: share.description,
+    url: share.url,
+    image: share.imageUrl,
+    address: {
+      "@type": "PostalAddress",
+      streetAddress: vendorRecord.address || undefined,
+      addressLocality: vendorRecord.city || vendorRecord.lga || undefined,
+      addressRegion: vendorRecord.state || undefined,
+      addressCountry: "NG",
+    },
+    ...(vendorRecord.ratingCount > 0
+      ? {
+          aggregateRating: {
+            "@type": "AggregateRating",
+            ratingValue: Number(vendorRecord.ratingAverage.toFixed(1)),
+            reviewCount: vendorRecord.ratingCount,
+          },
+        }
+      : {}),
+  };
 
   return (
     <main className="mx-auto max-w-6xl px-4 py-10">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{
+          __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c"),
+        }}
+      />
       <VendorProfileTracker vendorId={vendor.id} />
 
       <VendorShopMedia

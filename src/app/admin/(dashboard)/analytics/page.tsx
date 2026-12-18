@@ -14,6 +14,25 @@ function shortDate(isoDate: string) {
   return `${parts[1]}/${parts[2]}`;
 }
 
+function formatDuration(seconds: number) {
+  if (!Number.isFinite(seconds) || seconds <= 0) return "0s";
+  const mins = Math.floor(seconds / 60);
+  const secs = Math.round(seconds % 60);
+  if (mins <= 0) return `${secs}s`;
+  return `${mins}m ${secs}s`;
+}
+
+function formatPercent(rate: number) {
+  if (!Number.isFinite(rate)) return "0%";
+  // GA bounceRate is 0–1
+  const pct = rate <= 1 ? rate * 100 : rate;
+  return `${pct.toFixed(1)}%`;
+}
+
+function eventLabel(name: string) {
+  return name.replace(/_/g, " ");
+}
+
 export default async function AdminAnalyticsPage() {
   await requirePermission("analytics.view");
   const data = await getAnalyticsDashboard(28);
@@ -162,10 +181,19 @@ export default async function AdminAnalyticsPage() {
 
       {!ga.error ? (
         <section className="mt-10">
-          <h2 className="text-sm font-semibold uppercase tracking-[0.08em] text-muted">
-            Site traffic (GA4)
-          </h2>
-          <div className="mt-3 grid gap-4 sm:grid-cols-3">
+          <div className="flex flex-wrap items-end justify-between gap-2">
+            <div>
+              <h2 className="text-sm font-semibold uppercase tracking-[0.08em] text-muted">
+                Site traffic (GA4)
+              </h2>
+              <p className="mt-1 text-sm text-muted">
+                Last {data.days} days from Google Analytics. Low early numbers
+                are normal until more visitors arrive.
+              </p>
+            </div>
+          </div>
+
+          <div className="mt-3 grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
             <AnalyticsMetricCard
               label="Sessions"
               value={ga.totals.sessions}
@@ -179,13 +207,26 @@ export default async function AdminAnalyticsPage() {
             <AnalyticsMetricCard
               label="Page views"
               value={ga.totals.pageViews}
-              hint="screenPageViews"
+              hint="Pages loaded"
+            />
+            <AnalyticsMetricCard
+              label="Bounce rate"
+              value={formatPercent(ga.totals.bounceRate)}
+              hint="Single-page sessions"
+            />
+            <AnalyticsMetricCard
+              label="Avg. session"
+              value={formatDuration(ga.totals.avgSessionDurationSec)}
+              hint="Time on site"
             />
           </div>
+
           <div className="mt-4 grid gap-4 lg:grid-cols-2">
             <AnalyticsBarChart
               title="Sessions by day"
+              subtitle={`Last ${data.days} days`}
               colorClass="bg-primary"
+              emptyMessage="No sessions yet in this period."
               points={ga.daily.map((d) => ({
                 label: shortDate(d.date),
                 value: d.sessions,
@@ -193,13 +234,65 @@ export default async function AdminAnalyticsPage() {
             />
             <AnalyticsBarChart
               title="Page views by day"
+              subtitle={`Last ${data.days} days`}
               colorClass="bg-accent"
+              emptyMessage="No page views yet in this period."
               points={ga.daily.map((d) => ({
                 label: shortDate(d.date),
                 value: d.pageViews,
               }))}
             />
           </div>
+
+          <div className="mt-4 grid gap-4 lg:grid-cols-2">
+            <AnalyticsBarChart
+              layout="horizontal"
+              title="Most visited pages"
+              subtitle="By page views"
+              colorClass="bg-primary"
+              emptyMessage="No page paths yet."
+              points={ga.topPages}
+            />
+            <AnalyticsBarChart
+              layout="horizontal"
+              title="Where traffic comes from"
+              subtitle="Default channel group"
+              colorClass="bg-accent"
+              emptyMessage="No traffic sources yet."
+              points={ga.topSources}
+            />
+            <AnalyticsBarChart
+              layout="horizontal"
+              title="Top countries"
+              subtitle="By sessions"
+              colorClass="bg-primary"
+              emptyMessage="No country data yet."
+              points={ga.topCountries}
+            />
+            <AnalyticsBarChart
+              layout="horizontal"
+              title="Top cities"
+              subtitle="By sessions"
+              colorClass="bg-accent"
+              emptyMessage="No city data yet."
+              points={ga.topCities}
+            />
+          </div>
+
+          {ga.events.length > 0 ? (
+            <div className="mt-4">
+              <AnalyticsBarChart
+                layout="horizontal"
+                title="Key site events"
+                subtitle="Custom + page_view events"
+                colorClass="bg-primary"
+                points={ga.events.map((event) => ({
+                  label: eventLabel(event.name),
+                  value: event.count,
+                }))}
+              />
+            </div>
+          ) : null}
         </section>
       ) : null}
 
