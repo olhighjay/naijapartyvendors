@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AdminSupportTicketDetail } from "@/components/admin/AdminSupportTicketDetail";
-import { requireAdmin } from "@/lib/auth";
+import { requirePermission } from "@/lib/auth";
 import { getSupportTicketById } from "@/services/support";
 
 type PageProps = {
@@ -9,7 +9,7 @@ type PageProps = {
 };
 
 export default async function AdminSupportTicketPage({ params }: PageProps) {
-  await requireAdmin();
+  await requirePermission("support.manage");
   const { id } = await params;
   const ticket = await getSupportTicketById(id);
   if (!ticket) notFound();

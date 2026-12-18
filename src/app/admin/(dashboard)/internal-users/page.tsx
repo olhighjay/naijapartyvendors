@@ -1,12 +1,13 @@
 /**
- * Internal Users module (Super Admin): invite, suspend, or remove admins.
+ * Internal Users module: invite, suspend, or remove Admin/Support accounts.
+ * Available to Super Admin and Admin (not Support).
  */
 import { InternalUsersTable } from "@/components/admin/InternalUsersTable";
-import { requireSuperAdmin } from "@/lib/auth";
+import { requirePermission } from "@/lib/auth";
 import { listAdmins } from "@/services/admins";
 
 export default async function AdminInternalUsersPage() {
-  const me = await requireSuperAdmin();
+  const me = await requirePermission("internal_users.manage");
   const admins = await listAdmins();
 
   const rows = admins.map((admin) => ({
@@ -27,7 +28,7 @@ export default async function AdminInternalUsersPage() {
         </h2>
         <p className="mt-1 text-muted">
           Invite administrators and support staff. Super Admin is seeded and cannot
-          be added or removed here.
+          be added or removed here. Email addresses cannot be changed after invite.
         </p>
       </div>
 

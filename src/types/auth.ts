@@ -4,9 +4,9 @@
 
 /**
  * Roles an administrator can have in the database / JWT.
- * - SUPER_ADMIN: seeded only; full access
- * - ADMIN: day-to-day vendor/category/rating management
- * - SUPPORT: internal support role (same app access as ADMIN for now)
+ * - SUPER_ADMIN: seeded only; full access including Settings
+ * - ADMIN: same as Super Admin except Settings; can manage Admin/Support users
+ * - SUPPORT: support tickets + read-only vendors/ratings + own profile
  */
 export type AdminRole = "SUPER_ADMIN" | "ADMIN" | "SUPPORT";
 

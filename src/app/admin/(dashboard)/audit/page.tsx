@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import { AdminAuditList } from "@/components/admin/AdminAuditList";
-import { requireAdmin } from "@/lib/auth";
+import { requirePermission } from "@/lib/auth";
 import { listAuditLogs } from "@/services/audit";
 import type { AuditActorType } from "@/generated/prisma/client";
 
@@ -21,7 +21,7 @@ const VALID_ACTORS = new Set<AuditActorType>([
 ]);
 
 export default async function AdminAuditPage({ searchParams }: PageProps) {
-  await requireAdmin();
+  await requirePermission("audit.view");
   const params = await searchParams;
   const page = Math.max(1, Number(params.page) || 1);
   const rawActor = params.actorType?.toUpperCase();

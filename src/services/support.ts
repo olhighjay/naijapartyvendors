@@ -113,7 +113,9 @@ export async function createSupportTicket(input: {
     subject,
     publicToken,
     messageId: ticket.messageId,
-    body: `We received your message:\n\n${body}\n\nOur team will reply here by email.`,
+    intro: "We received your message:",
+    quotedBody: body,
+    outro: "Our team will reply here by email.",
   });
 
   return getSupportTicketById(ticket.ticket.id);
@@ -244,7 +246,8 @@ export async function replyAsSupport(input: {
     subject: ticket.subject,
     publicToken: ticket.publicToken,
     messageId: message.id,
-    body,
+    quotedBody: body,
+    quoteLabel: "Message from support",
     inReplyTo,
     references: refs,
   });
@@ -320,7 +323,8 @@ export async function replyAsCustomer(input: {
     subject: ticket.subject,
     publicToken: ticket.publicToken,
     messageId: message.id,
-    body: `Thanks — we received your reply:\n\n${body}`,
+    intro: "Thanks — we received your reply:",
+    quotedBody: body,
     inReplyTo,
     references: refs,
   });

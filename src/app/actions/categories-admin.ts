@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { requireAdmin } from "@/lib/auth";
+import { requirePermissionAction } from "@/lib/auth";
 import { adminAuditActor, logAudit } from "@/services/audit";
 import {
   failure,
@@ -39,7 +39,7 @@ type Input = FormData | Record<string, unknown>;
 export async function createCategoryAction(
   input: Input,
 ): Promise<ActionResult<{ id: string; slug: string }>> {
-  const admin = await requireAdmin();
+  const admin = await requirePermissionAction("categories.manage");
   try {
     const parsed = categorySchema.safeParse(toRawObject(input));
     if (!parsed.success) return validationFailure(parsed.error);
@@ -63,7 +63,7 @@ export async function updateCategoryAction(
   id: string,
   input: Input,
 ): Promise<ActionResult<{ id: string; slug: string }>> {
-  const admin = await requireAdmin();
+  const admin = await requirePermissionAction("categories.manage");
   try {
     const parsed = categorySchema.partial().safeParse(toRawObject(input));
     if (!parsed.success) return validationFailure(parsed.error);
@@ -85,7 +85,7 @@ export async function updateCategoryAction(
 
 /** `orderedIds[0]` is shown first in the public grid. */
 export async function reorderCategoriesAction(orderedIds: string[]): Promise<ActionResult> {
-  const admin = await requireAdmin();
+  const admin = await requirePermissionAction("categories.manage");
   try {
     if (!Array.isArray(orderedIds) || orderedIds.some((i) => typeof i !== "string")) {
       return failure("Invalid category order.");
@@ -109,7 +109,7 @@ export async function reorderCategoriesAction(orderedIds: string[]): Promise<Act
 export async function retireCategoryAction(
   id: string,
 ): Promise<ActionResult<{ attachedVendors: number }>> {
-  const admin = await requireAdmin();
+  const admin = await requirePermissionAction("categories.manage");
   try {
     const { attachedVendors } = await retireCategory(id);
     refresh(id);
@@ -130,7 +130,7 @@ export async function retireCategoryAction(
 }
 
 export async function reactivateCategoryAction(id: string): Promise<ActionResult> {
-  const admin = await requireAdmin();
+  const admin = await requirePermissionAction("categories.manage");
   try {
     await reactivateCategory(id);
     refresh(id);

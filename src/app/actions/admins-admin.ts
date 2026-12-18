@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { requireAdmin, requireSuperAdmin } from "@/lib/auth";
+import { requireAdmin, requirePermissionAction } from "@/lib/auth";
 import { adminAuditActor, logAudit } from "@/services/audit";
 import {
   failure,
@@ -60,7 +60,7 @@ function refreshProfile() {
 export async function inviteAdminAction(
   input: Input,
 ): Promise<ActionResult<{ id: string; emailSent: boolean }>> {
-  const me = await requireSuperAdmin();
+  const me = await requirePermissionAction("internal_users.manage");
   try {
     const parsed = inviteAdminSchema.safeParse(toRawObject(input));
     if (!parsed.success) return validationFailure(parsed.error);
@@ -86,7 +86,7 @@ export async function inviteAdminAction(
 }
 
 export async function resendAdminInviteAction(id: string): Promise<ActionResult> {
-  const me = await requireSuperAdmin();
+  const me = await requirePermissionAction("internal_users.manage");
   try {
     await resendAdminInvite(id);
     refreshInternalUsers();
@@ -104,7 +104,7 @@ export async function resendAdminInviteAction(id: string): Promise<ActionResult>
 }
 
 export async function revokeAdminInviteAction(id: string): Promise<ActionResult> {
-  const me = await requireSuperAdmin();
+  const me = await requirePermissionAction("internal_users.manage");
   try {
     const removed = await revokeAdminInvite(id);
     await deleteAdminUploads(removed.id);
@@ -123,7 +123,7 @@ export async function revokeAdminInviteAction(id: string): Promise<ActionResult>
 }
 
 export async function disableAdminAction(id: string): Promise<ActionResult<SafeAdmin>> {
-  const me = await requireSuperAdmin();
+  const me = await requirePermissionAction("internal_users.manage");
   if (me.id === id) return failure("You cannot suspend your own account.");
   try {
     const admin = await disableAdmin(id);
@@ -145,7 +145,7 @@ export async function disableAdminAction(id: string): Promise<ActionResult<SafeA
 }
 
 export async function enableAdminAction(id: string): Promise<ActionResult<SafeAdmin>> {
-  const me = await requireSuperAdmin();
+  const me = await requirePermissionAction("internal_users.manage");
   try {
     const admin = await enableAdmin(id);
     refreshInternalUsers();
@@ -166,7 +166,7 @@ export async function enableAdminAction(id: string): Promise<ActionResult<SafeAd
 }
 
 export async function deleteAdminAction(id: string): Promise<ActionResult> {
-  const me = await requireSuperAdmin();
+  const me = await requirePermissionAction("internal_users.manage");
   if (me.id === id) return failure("You cannot remove your own account.");
   try {
     const removed = await deleteAdmin(id);

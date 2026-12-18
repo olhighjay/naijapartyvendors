@@ -13,6 +13,7 @@ import { Label } from "@/components/ui/Label";
 import { Select } from "@/components/ui/Select";
 import { Textarea } from "@/components/ui/Textarea";
 import { LocationFields } from "@/components/vendors/LocationFields";
+import { requirePermission } from "@/lib/auth";
 import { listAllCategories } from "@/services/categories";
 import { getVendorById } from "@/services/vendors";
 import { adminUpdateVendorFormAction } from "@/app/actions/form-wrappers";
@@ -22,6 +23,7 @@ type PageProps = {
 };
 
 export default async function AdminVendorEditPage({ params }: PageProps) {
+  await requirePermission("vendors.write");
   const { id } = await params;
   const [vendor, categories] = await Promise.all([
     getVendorById(id),
@@ -43,11 +45,6 @@ export default async function AdminVendorEditPage({ params }: PageProps) {
             Email:{" "}
             {vendor.emailVerifiedAt
               ? `verified ${vendor.emailVerifiedAt.toLocaleString("en-GB")}`
-              : "not verified"}
-            {" · "}
-            WhatsApp:{" "}
-            {vendor.whatsappVerifiedAt
-              ? `verified ${vendor.whatsappVerifiedAt.toLocaleString("en-GB")}`
               : "not verified"}
           </p>
         </div>

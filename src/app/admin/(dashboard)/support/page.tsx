@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import { AdminSupportList } from "@/components/admin/AdminSupportList";
-import { requireAdmin } from "@/lib/auth";
+import { requirePermission } from "@/lib/auth";
 import { listSupportTickets } from "@/services/support";
 import type { SupportTicketStatus } from "@/generated/prisma/client";
 
@@ -20,7 +20,7 @@ const VALID_STATUSES = new Set<SupportTicketStatus>([
 ]);
 
 export default async function AdminSupportPage({ searchParams }: PageProps) {
-  await requireAdmin();
+  await requirePermission("support.manage");
   const params = await searchParams;
   const page = Math.max(1, Number(params.page) || 1);
   const rawStatus = params.status?.toUpperCase();

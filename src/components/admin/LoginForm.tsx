@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { login } from "@/app/actions/auth";
@@ -18,6 +18,14 @@ export function LoginForm() {
   const [error, setError] = useState<string>();
   const [showPassword, setShowPassword] = useState(false);
   const [pending, startTransition] = useTransition();
+
+  useEffect(() => {
+    if (searchParams.get("reason") !== "idle") return;
+    showToast(
+      "You were signed out after 60 minutes of inactivity. Please sign in again.",
+      "info",
+    );
+  }, [searchParams, showToast]);
 
   return (
     <form

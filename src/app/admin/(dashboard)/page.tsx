@@ -6,8 +6,11 @@ import {
 } from "@/components/admin/dashboard/DashboardStatCard";
 import { TopPerformingVendors } from "@/components/admin/dashboard/TopPerformingVendors";
 import { VendorGrowthChart } from "@/components/admin/dashboard/VendorGrowthChart";
+import { SupportDashboard } from "@/components/admin/SupportDashboard";
 import { requireAdmin } from "@/lib/auth";
 import { getDashboardOverview } from "@/services/overview";
+import { getSupportDashboardOverview } from "@/services/support-dashboard";
+import { hasPermission } from "@/utils/admin-permissions";
 
 function MetricTile({
   label,
@@ -28,10 +31,15 @@ function MetricTile({
 
 export default async function AdminOverviewPage() {
   const admin = await requireAdmin();
-  const metrics = await getDashboardOverview();
-
   const firstName = admin.name.trim().split(/\s+/)[0] || "Admin";
   const lastName = admin.name.trim().split(/\s+/)[1] || "";
+
+  if (hasPermission(admin.role, "dashboard.support") && !hasPermission(admin.role, "dashboard.full")) {
+    const metrics = await getSupportDashboardOverview();
+    return <SupportDashboard firstName={firstName} metrics={metrics} />;
+  }
+
+  const metrics = await getDashboardOverview();
 
   const kpiCards: Array<{
     label: string;
@@ -85,7 +93,7 @@ export default async function AdminOverviewPage() {
     <main className="mx-auto w-full max-w-[1400px]">
       <div>
         <h1 className="font-display text-3xl font-semibold tracking-tight text-foreground sm:text-4xl">
-          Hey, {firstName === 'Super' && lastName === 'Admin' ? 'Super Admin' : firstName} 👋🏽
+          Hey, {firstName === "Super" && lastName === "Admin" ? "Super Admin" : firstName} 👋🏽
         </h1>
         <p className="mt-1 text-sm text-muted sm:text-base">
           Let&apos;s do some tasks today.

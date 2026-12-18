@@ -83,7 +83,22 @@ S3_SECRET_ACCESS_KEY="..."
 S3_BUCKET="naija-party-vendors"
 # Leave unset for private bucket + signed /api/media URLs:
 # S3_PUBLIC_BASE_URL=""
+
+# Brevo free-tier SMTP (https://app.brevo.com → SMTP & API → SMTP)
+SMTP_HOST="smtp-relay.brevo.com"
+SMTP_PORT="587"
+SMTP_USER="your-brevo-login-email"
+SMTP_PASS="your-brevo-smtp-key"
+SMTP_FROM="Naija Party Vendors <noreply@your.domain.com>"
 ```
+
+### Email (Brevo)
+
+1. Sign up at [Brevo](https://www.brevo.com) (free tier ≈ 300 emails/day).
+2. **SMTP & API → SMTP**: create an SMTP key. Login is usually your Brevo account email (confirm in the dashboard).
+3. **Senders**: verify `noreply@your.domain.com` (or the whole domain via DNS). Use that exact address in `SMTP_FROM`.
+4. Put host/user/pass/from in `.env` as above. No code change — the app already uses nodemailer SMTP.
+5. Restart the app after editing `.env` (`systemctl restart naija-party-vendors`).
 
 Build and migrate:
 

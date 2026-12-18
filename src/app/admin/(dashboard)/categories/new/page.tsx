@@ -8,8 +8,10 @@ import { CategoryDescriptionField } from "@/components/admin/CategoryDescription
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { Label } from "@/components/ui/Label";
+import { requirePermission } from "@/lib/auth";
 
-export default function AdminNewCategoryPage() {
+export default async function AdminNewCategoryPage() {
+  await requirePermission("categories.manage");
   return (
     <main className="mx-auto max-w-2xl">
       <h2 className="font-display text-3xl font-semibold tracking-tight">

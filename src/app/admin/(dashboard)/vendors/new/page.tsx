@@ -8,9 +8,11 @@ import { Label } from "@/components/ui/Label";
 import { Select } from "@/components/ui/Select";
 import { Textarea } from "@/components/ui/Textarea";
 import { LocationFields } from "@/components/vendors/LocationFields";
+import { requirePermission } from "@/lib/auth";
 import { listAllCategories } from "@/services/categories";
 
 export default async function AdminNewVendorPage() {
+  await requirePermission("vendors.write");
   const categories = await listAllCategories();
 
   return (

@@ -116,7 +116,7 @@ export async function login(
 /**
  * Destroy the NextAuth session cookie and send the browser to the login page.
  */
-export async function logout(): Promise<void> {
+export async function logout(opts?: { reason?: "idle" }): Promise<void> {
   const admin = await getCurrentAdmin();
   if (admin) {
     await logAudit({
@@ -124,8 +124,14 @@ export async function logout(): Promise<void> {
       actorType: "ADMIN",
       actorAdminId: admin.id,
       actorLabel: `${admin.name} <${admin.email}>`,
-      whatChanged: "Admin signed out",
+      whatChanged:
+        opts?.reason === "idle"
+          ? "Admin signed out (idle timeout)"
+          : "Admin signed out",
+      metadata: opts?.reason ? { reason: opts.reason } : undefined,
     });
   }
-  await signOut({ redirectTo: "/admin/login" });
+  const redirectTo =
+    opts?.reason === "idle" ? "/admin/login?reason=idle" : "/admin/login";
+  await signOut({ redirectTo });
 }

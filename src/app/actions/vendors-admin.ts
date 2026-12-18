@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { requireAdmin } from "@/lib/auth";
+import { requirePermissionAction } from "@/lib/auth";
 import { adminAuditActor, logAudit } from "@/services/audit";
 import {
   failure,
@@ -236,7 +236,7 @@ async function saveVendorVideos(vendorId: string, formData: FormData) {
 export async function createVendorAction(
   formData: FormData,
 ): Promise<ActionResult<{ id: string; slug: string; status: string; photoErrors?: string[] }>> {
-  const admin = await requireAdmin();
+  const admin = await requirePermissionAction("vendors.write");
   try {
     const parsed = adminVendorSchema.safeParse(toRawObject(formData));
     if (!parsed.success) return validationFailure(parsed.error);
@@ -303,7 +303,7 @@ export async function createVendorAction(
 
 /** Edit every field in SDD 7.2. Clearing an optional field clears it on the record. */
 export async function updateVendorAction(id: string, formData: FormData): Promise<VendorResult> {
-  const admin = await requireAdmin();
+  const admin = await requirePermissionAction("vendors.write");
   try {
     const parsed = adminVendorSchema.safeParse(toRawObject(formData));
     if (!parsed.success) return validationFailure(parsed.error);
@@ -390,7 +390,7 @@ async function changeStatus(
 }
 
 export async function approveVendorAction(id: string): Promise<VendorResult> {
-  const admin = await requireAdmin();
+  const admin = await requirePermissionAction("vendors.write");
   return changeStatus(id, (a) => approveVendor(id, a), admin, AuditActions.VENDOR_APPROVE);
 }
 
@@ -398,7 +398,7 @@ export async function rejectVendorAction(
   id: string,
   reason?: string | null,
 ): Promise<VendorResult> {
-  const admin = await requireAdmin();
+  const admin = await requirePermissionAction("vendors.write");
   const parsed = rejectSchema.safeParse({ reason: reason ?? "" });
   if (!parsed.success) {
     return validationFailure(parsed.error, "Please check the rejection reason.");
@@ -414,17 +414,17 @@ export async function rejectVendorAction(
 
 /** Rejected -> Pending ("send back for another look"). */
 export async function reopenVendorAction(id: string): Promise<VendorResult> {
-  const admin = await requireAdmin();
+  const admin = await requirePermissionAction("vendors.write");
   return changeStatus(id, (a) => reopenVendor(id, a), admin, AuditActions.VENDOR_REOPEN);
 }
 
 export async function suspendVendorAction(id: string): Promise<VendorResult> {
-  const admin = await requireAdmin();
+  const admin = await requirePermissionAction("vendors.write");
   return changeStatus(id, (a) => suspendVendor(id, a), admin, AuditActions.VENDOR_SUSPEND);
 }
 
 export async function restoreVendorAction(id: string): Promise<VendorResult> {
-  const admin = await requireAdmin();
+  const admin = await requirePermissionAction("vendors.write");
   return changeStatus(id, (a) => restoreVendor(id, a), admin, AuditActions.VENDOR_RESTORE);
 }
 
@@ -436,7 +436,7 @@ export async function deleteVendorAction(
   id: string,
   confirmName?: string,
 ): Promise<ActionResult> {
-  const admin = await requireAdmin();
+  const admin = await requirePermissionAction("vendors.write");
   try {
     const vendor = await getVendorById(id);
     if (!vendor) return failure("Vendor not found.");
@@ -464,11 +464,11 @@ export async function deleteVendorAction(
   }
 }
 
-/** Resend email or WhatsApp verification for the step still outstanding. */
+/** Resend email verification when still outstanding. */
 export async function adminResendVerificationAction(
   id: string,
-): Promise<ActionResult<{ channel: "EMAIL" | "WHATSAPP"; businessName: string }>> {
-  const admin = await requireAdmin();
+): Promise<ActionResult<{ channel: "EMAIL"; businessName: string }>> {
+  const admin = await requirePermissionAction("vendors.write");
   try {
     const result = await adminResendPendingVerification(id);
     refresh(undefined, id);
@@ -495,7 +495,7 @@ export async function bulkVendorModerationAction(
   action: VendorBulkActionKind,
   reason?: string | null,
 ): Promise<ActionResult<VendorBulkActionResult>> {
-  const admin = await requireAdmin();
+  const admin = await requirePermissionAction("vendors.write");
   const uniqueIds = [...new Set(ids.map((id) => id.trim()).filter(Boolean))];
   if (uniqueIds.length === 0) {
     return failure("Select at least one vendor.");
@@ -565,7 +565,7 @@ export async function addVendorPhotosAction(
   vendorId: string,
   formData: FormData,
 ): Promise<ActionResult<{ added: number }>> {
-  const admin = await requireAdmin();
+  const admin = await requirePermissionAction("vendors.write");
   try {
     const vendor = await getVendorById(vendorId);
     if (!vendor) return failure("Vendor not found.");
@@ -608,7 +608,7 @@ export async function addVendorPhotosAction(
 }
 
 export async function removeVendorPhotoAction(imageId: string): Promise<ActionResult> {
-  const admin = await requireAdmin();
+  const admin = await requirePermissionAction("vendors.write");
   try {
     const image = await removeVendorImage(imageId);
     await deleteStoredFile(image.storagePath);
@@ -633,7 +633,7 @@ export async function reorderVendorPhotosAction(
   vendorId: string,
   orderedImageIds: string[],
 ): Promise<ActionResult> {
-  const admin = await requireAdmin();
+  const admin = await requirePermissionAction("vendors.write");
   try {
     await reorderVendorImages(vendorId, orderedImageIds);
     const vendor = await getVendorById(vendorId);

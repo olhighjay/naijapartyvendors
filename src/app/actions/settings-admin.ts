@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { requireSuperAdmin } from "@/lib/auth";
+import { requirePermissionAction } from "@/lib/auth";
 import { adminAuditActor, logAudit } from "@/services/audit";
 import {
   success,
@@ -18,7 +18,7 @@ import { updateSettings, type SiteSettings } from "@/services/settings";
 export async function updateSettingsAction(
   input: FormData | Record<string, unknown>,
 ): Promise<ActionResult<SiteSettings>> {
-  const admin = await requireSuperAdmin();
+  const admin = await requirePermissionAction("settings.manage");
   try {
     const parsed = settingsSchema.safeParse(toRawObject(input));
     if (!parsed.success) return validationFailure(parsed.error);

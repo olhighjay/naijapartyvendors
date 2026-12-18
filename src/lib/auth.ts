@@ -9,6 +9,12 @@ import { redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { prisma } from "@/services/db";
 import type { AuthAdmin } from "@/types/auth";
+import {
+  canAccessAdminPath,
+  hasPermission,
+  type AdminPermission,
+} from "@/utils/admin-permissions";
+import { DomainError } from "@/utils/errors";
 
 // Re-export so callers can import the type from this module if they prefer
 export type { AuthAdmin } from "@/types/auth";
@@ -89,5 +95,43 @@ export async function requireAdmin(nextPath?: string): Promise<AuthAdmin> {
 export async function requireSuperAdmin(nextPath?: string): Promise<AuthAdmin> {
   const admin = await requireAdmin(nextPath);
   if (admin.role !== "SUPER_ADMIN") redirect("/admin");
+  return admin;
+}
+
+/**
+ * Require a specific permission. Missing permission → redirect to `/admin`.
+ */
+export async function requirePermission(
+  permission: AdminPermission,
+  nextPath?: string,
+): Promise<AuthAdmin> {
+  const admin = await requireAdmin(nextPath);
+  if (!hasPermission(admin.role, permission)) redirect("/admin");
+  return admin;
+}
+
+/**
+ * For server actions: require a permission or throw a DomainError.
+ */
+export async function requirePermissionAction(
+  permission: AdminPermission,
+  nextPath?: string,
+): Promise<AuthAdmin> {
+  const admin = await requireAdmin(nextPath);
+  if (!hasPermission(admin.role, permission)) {
+    throw new DomainError("You do not have permission to do that.");
+  }
+  return admin;
+}
+
+/**
+ * Guard a dashboard pathname for the signed-in role (redirect if denied).
+ */
+export async function requireAdminPathAccess(
+  pathname: string,
+  nextPath?: string,
+): Promise<AuthAdmin> {
+  const admin = await requireAdmin(nextPath ?? pathname);
+  if (!canAccessAdminPath(admin.role, pathname)) redirect("/admin");
   return admin;
 }

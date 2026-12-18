@@ -5,9 +5,9 @@
 export type VendorModerationCapabilities = {
   /** APPROVED listings only */
   canEdit: boolean;
-  /** Both channels verified + PENDING or REJECTED */
+  /** Email verified + PENDING or REJECTED */
   canApprove: boolean;
-  /** Both channels verified + PENDING */
+  /** Email verified + PENDING */
   canReject: boolean;
   /** APPROVED → hide from public directory */
   canSuspend: boolean;
@@ -17,6 +17,4 @@ export type VendorModerationCapabilities = {
   canReopen: boolean;
   /** Outstanding email verification step */
   canResendEmail: boolean;
-  /** Outstanding WhatsApp verification step */
-  canResendWhatsapp: boolean;
 };

@@ -1,3 +1,4 @@
+import { AdminIdleLogout } from "@/components/admin/AdminIdleLogout";
 import { AdminNavProvider } from "@/components/admin/admin-nav";
 import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
 import { AdminScrollLock } from "@/components/admin/AdminScrollLock";
@@ -18,6 +19,7 @@ export default async function AdminDashboardLayout({
     // scrollport — that was dragging sidebar/header off-screen on long forms.
     <AdminNavProvider>
       <div className="admin-shell fixed inset-0 flex max-w-[100vw] overflow-clip bg-admin-bg">
+        <AdminIdleLogout />
         <AdminScrollLock />
         <AdminSidebar admin={admin} />
         <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-clip bg-white">

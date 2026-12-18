@@ -14,6 +14,7 @@ export function VendorsToolbar({
   params,
   view,
   vendorsForExport,
+  canExport = true,
 }: {
   categories: CategoryOption[];
   params: {
@@ -34,6 +35,7 @@ export function VendorsToolbar({
     category: string;
     status: string;
   }>;
+  canExport?: boolean;
 }) {
   const [filtersOpen, setFiltersOpen] = useState(
     Boolean(params.status || params.categoryId || params.state),
@@ -41,6 +43,7 @@ export function VendorsToolbar({
   const pageSize = parsePageSize(params.pageSize);
 
   function exportCsv() {
+    if (!canExport) return;
     const header = [
       "S/N",
       "Contact Name",
@@ -116,16 +119,18 @@ export function VendorsToolbar({
         ) : null}
         <div className="ml-auto flex flex-wrap items-center gap-2">
           <VendorsViewToggle view={view} />
-          <button
-            type="button"
-            onClick={exportCsv}
-            className="inline-flex h-10 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground transition hover:bg-primary/90"
-          >
-            Export Data
-            <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.8">
-              <path d="M14 3h7v7M10 14 21 3M21 14v6a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h6" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
-          </button>
+          {canExport ? (
+            <button
+              type="button"
+              onClick={exportCsv}
+              className="inline-flex h-10 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground transition hover:bg-primary/90"
+            >
+              Export Data
+              <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.8">
+                <path d="M14 3h7v7M10 14 21 3M21 14v6a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h6" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+            </button>
+          ) : null}
         </div>
 
         {filtersOpen ? (

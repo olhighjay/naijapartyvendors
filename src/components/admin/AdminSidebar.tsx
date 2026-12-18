@@ -7,6 +7,7 @@ import { logoutFormAction } from "@/app/actions/form-wrappers";
 import { useAdminNav } from "@/components/admin/admin-nav";
 import { AdminAvatar } from "@/components/admin/AdminAvatar";
 import type { AuthAdmin } from "@/types/auth";
+import { canSeeNavHref } from "@/utils/admin-permissions";
 
 type NavItem = {
   href: string;
@@ -22,7 +23,6 @@ type NavItem = {
     | "users"
     | "support"
     | "audit";
-  superOnly?: boolean;
   match?: "exact" | "prefix";
 };
 
@@ -39,9 +39,8 @@ const primaryLinks: NavItem[] = [
     label: "Internal Users",
     icon: "users",
     match: "prefix",
-    superOnly: true,
   },
-  { href: "/admin/settings", label: "Settings", icon: "settings", match: "prefix", superOnly: true },
+  { href: "/admin/settings", label: "Settings", icon: "settings", match: "prefix" },
 ];
 
 const secondaryLinks: NavItem[] = [
@@ -140,10 +139,8 @@ export function AdminSidebar({ admin }: { admin: AuthAdmin }) {
   const pathname = usePathname();
   const { open, setOpen } = useAdminNav();
   const [collapsed, setCollapsed] = useState(false);
-  const isSuper = admin.role === "SUPER_ADMIN";
-
-  const primary = primaryLinks.filter((link) => !link.superOnly || isSuper);
-  const secondary = secondaryLinks.filter((link) => !link.superOnly || isSuper);
+  const primary = primaryLinks.filter((link) => canSeeNavHref(admin.role, link.href));
+  const secondary = secondaryLinks.filter((link) => canSeeNavHref(admin.role, link.href));
 
   return (
     <>

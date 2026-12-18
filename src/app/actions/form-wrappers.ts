@@ -99,16 +99,14 @@ export async function adminDeleteFormAction(formData: FormData) {
 }
 
 /**
- * Resend outstanding email or WhatsApp verification from the vendor detail page.
- * Redirect includes ?verificationResent=email|whatsapp for a success banner.
+ * Resend outstanding email verification from the vendor detail page.
+ * Redirect includes ?verificationResent=email for a success banner.
  */
 export async function adminResendVerificationFormAction(formData: FormData) {
   const id = String(formData.get("id") ?? "");
   const result = await adminResendVerificationAction(id);
   if (!result.ok || !result.data) fail(result, "Could not resend verification link");
-  redirect(
-    `/admin/vendors/${id}?verificationResent=${result.data.channel.toLowerCase()}`,
-  );
+  redirect(`/admin/vendors/${id}?verificationResent=email`);
 }
 
 /** Create vendor from admin “Add New” form → open the new record */
@@ -164,4 +162,9 @@ export async function adminToggleUserFormAction(formData: FormData) {
 /** Sidebar / header logout button */
 export async function logoutFormAction() {
   await logout();
+}
+
+/** Auto sign-out after inactivity (AdminIdleLogout). */
+export async function logoutDueToIdleFormAction() {
+  await logout({ reason: "idle" });
 }

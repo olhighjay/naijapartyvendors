@@ -38,8 +38,7 @@ export function VendorsBulkActionsBar({
   if (count === 0) return null;
 
   const capabilities = countVendorModerationCapabilities(selectedVendors);
-  const canResend =
-    capabilities.canResendEmail + capabilities.canResendWhatsapp;
+  const canResend = capabilities.canResendEmail;
 
   return (
     <div className="mb-3 flex flex-wrap items-center gap-2 rounded-xl border border-border bg-[#F9FAFB] px-3 py-2">

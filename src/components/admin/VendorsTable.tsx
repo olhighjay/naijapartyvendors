@@ -38,11 +38,14 @@ export function VendorsTable({
   page,
   pageSize,
   total,
+  canWrite = true,
 }: {
   vendors: VendorRow[];
   page: number;
   pageSize: number;
   total: number;
+  /** When false (Support role), hide bulk/moderation controls. */
+  canWrite?: boolean;
 }) {
   const router = useRouter();
   const showToast = useToastStore((state) => state.showToast);
@@ -74,22 +77,14 @@ export function VendorsTable({
     return () => document.removeEventListener("mousedown", onPointerDown);
   }, [openMenuId]);
 
-  // Drop selections that are no longer on this page after refresh/filter
-  useEffect(() => {
-    const visibleIds = new Set(vendors.map((vendor) => vendor.id));
-    setSelected((previous) => {
-      const next = new Set([...previous].filter((id) => visibleIds.has(id)));
-      return next.size === previous.size ? previous : next;
-    });
-  }, [vendors]);
-
-  const allSelected =
-    vendors.length > 0 && vendors.every((vendor) => selected.has(vendor.id));
-
+  // Selection is filtered against the current page — no effect sync needed
   const selectedVendors = useMemo(
     () => vendors.filter((vendor) => selected.has(vendor.id)),
     [vendors, selected],
   );
+
+  const allSelected =
+    vendors.length > 0 && vendors.every((vendor) => selected.has(vendor.id));
 
   const rows = useMemo(
     () =>
@@ -132,7 +127,7 @@ export function VendorsTable({
     setBusy(true);
     try {
       const result = await bulkVendorModerationAction(
-        [...selected],
+        selectedVendors.map((vendor) => vendor.id),
         action,
         reason,
       );
@@ -270,7 +265,7 @@ export function VendorsTable({
   async function onBulkApprove() {
     const confirmed = await askConfirmation({
       title: "Approve selected",
-      message: `Approve eligible vendors among the ${selectedVendors.length} selected? Only listings with email and WhatsApp verified will be approved.`,
+      message: `Approve eligible vendors among the ${selectedVendors.length} selected? Only listings with a verified email will be approved.`,
       confirmLabel: "Approve",
       cancelLabel: "Cancel",
     });
@@ -337,31 +332,35 @@ export function VendorsTable({
 
   return (
     <div>
-      <VendorsBulkActionsBar
-        selectedVendors={selectedVendors}
-        busy={busy}
-        onClear={() => setSelected(new Set())}
-        onApprove={() => void onBulkApprove()}
-        onReject={() => void onBulkReject()}
-        onSuspend={() => void onBulkSuspend()}
-        onRestore={() => void onBulkRestore()}
-        onReopen={() => void onBulkReopen()}
-        onResendVerification={() => void onBulkResend()}
-      />
+      {canWrite ? (
+        <VendorsBulkActionsBar
+          selectedVendors={selectedVendors}
+          busy={busy}
+          onClear={() => setSelected(new Set())}
+          onApprove={() => void onBulkApprove()}
+          onReject={() => void onBulkReject()}
+          onSuspend={() => void onBulkSuspend()}
+          onRestore={() => void onBulkRestore()}
+          onReopen={() => void onBulkReopen()}
+          onResendVerification={() => void onBulkResend()}
+        />
+      ) : null}
 
       <div className="overflow-x-auto rounded-xl ring-1 ring-border">
-        <table className="min-w-[760px] border-collapse text-left text-[14px]">
+        <table className="w-full min-w-[760px] border-collapse text-left text-[14px]">
           <thead className="bg-[#F9FAFB] text-[10px] font-semibold uppercase tracking-[0.08em] text-[#8b8499]">
             <tr>
-              <th className="w-10 px-3 py-2.5">
-                <input
-                  type="checkbox"
-                  className="checkbox-primary scale-90"
-                  checked={allSelected}
-                  onChange={toggleAll}
-                  aria-label="Select all vendors"
-                />
-              </th>
+              {canWrite ? (
+                <th className="w-10 px-3 py-2.5">
+                  <input
+                    type="checkbox"
+                    className="checkbox-primary scale-90"
+                    checked={allSelected}
+                    onChange={toggleAll}
+                    aria-label="Select all vendors"
+                  />
+                </th>
+              ) : null}
               <th className="px-2 py-2.5">S/N</th>
               <th className="px-2 py-2.5">Contact</th>
               <th className="px-2 py-2.5">Brand</th>
@@ -376,7 +375,7 @@ export function VendorsTable({
           <tbody>
             {rows.length === 0 ? (
               <tr>
-                <td colSpan={10} className="px-3 py-6">
+                <td colSpan={canWrite ? 10 : 9} className="px-3 py-6">
                   <EmptyState
                     variant="search"
                     title="No vendors match these filters"
@@ -394,15 +393,17 @@ export function VendorsTable({
                     key={vendor.id}
                     className="border-t border-border/70 bg-white transition hover:bg-[#fcfbf7]"
                   >
-                    <td className="px-3 py-2">
-                      <input
-                        type="checkbox"
-                        className="checkbox-primary scale-90"
-                        checked={selected.has(vendor.id)}
-                        onChange={() => toggleOne(vendor.id)}
-                        aria-label={`Select ${vendor.businessName}`}
-                      />
-                    </td>
+                    {canWrite ? (
+                      <td className="px-3 py-2">
+                        <input
+                          type="checkbox"
+                          className="checkbox-primary scale-90"
+                          checked={selected.has(vendor.id)}
+                          onChange={() => toggleOne(vendor.id)}
+                          aria-label={`Select ${vendor.businessName}`}
+                        />
+                      </td>
+                    ) : null}
                     <td className="px-2 py-2 tabular-nums text-foreground/65">
                       {serialNumber}
                     </td>
@@ -446,8 +447,15 @@ export function VendorsTable({
                     <td className="relative px-2 py-2">
                       <VendorsRowActionsMenu
                         vendor={vendor}
+                        canWrite={canWrite}
                         open={menuOpen}
-                        menuRef={menuOpen ? menuRef : undefined}
+                        menuRef={
+                          menuOpen
+                            ? (node) => {
+                                menuRef.current = node;
+                              }
+                            : undefined
+                        }
                         onToggle={() =>
                           setOpenMenuId((id) =>
                             id === vendor.id ? null : vendor.id,

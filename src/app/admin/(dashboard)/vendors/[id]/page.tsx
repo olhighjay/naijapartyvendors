@@ -15,8 +15,10 @@ import { VendorShopIdentity } from "@/components/admin/vendor-shop/VendorShopIde
 import { VendorShopMedia } from "@/components/admin/vendor-shop/VendorShopMedia";
 import { VendorShopReviews } from "@/components/admin/vendor-shop/VendorShopReviews";
 import { ShareVendorButton } from "@/components/vendors/ShareVendorButton";
+import { requirePermission } from "@/lib/auth";
 import { getVendorById } from "@/services/vendors";
 import type { VendorShopDetail } from "@/types/vendor-shop";
+import { hasPermission } from "@/utils/admin-permissions";
 import { resolveVendorBannerAndGallery } from "@/utils/vendor-media";
 import { vendorSharePayload } from "@/utils/vendor-share";
 
@@ -78,6 +80,8 @@ async function VendorShopContent({
   params: Promise<{ id: string }>;
   searchParams: Promise<{ verificationResent?: string }>;
 }) {
+  const admin = await requirePermission("vendors.read");
+  const canWrite = hasPermission(admin.role, "vendors.write");
   const { id } = await params;
   const query = await searchParams;
   const vendorRecord = await getVendorById(id);
@@ -98,11 +102,7 @@ async function VendorShopContent({
       : null;
 
   const resentChannel =
-    query.verificationResent === "email"
-      ? "email"
-      : query.verificationResent === "whatsapp"
-        ? "WhatsApp"
-        : null;
+    query.verificationResent === "email" ? "email" : null;
 
   return (
     <main className="mx-auto max-w-6xl">
@@ -129,14 +129,15 @@ async function VendorShopContent({
           <>
             <VendorShopDescription description={vendor.description} />
             <VendorShopContactDetails vendor={vendor} />
-            <VendorShopActions
-              vendorId={vendor.id}
-              businessName={vendor.businessName}
-              status={vendor.status}
-              emailVerifiedAt={vendor.emailVerifiedAt}
-              whatsappVerifiedAt={vendor.whatsappVerifiedAt}
-            />
-            {share ? (
+            {canWrite ? (
+              <VendorShopActions
+                vendorId={vendor.id}
+                businessName={vendor.businessName}
+                status={vendor.status}
+                emailVerifiedAt={vendor.emailVerifiedAt}
+              />
+            ) : null}
+            {share && canWrite ? (
               <div className="pt-2">
                 <ShareVendorButton
                   url={share.url}

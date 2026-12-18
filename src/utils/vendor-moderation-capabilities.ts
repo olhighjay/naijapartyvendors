@@ -1,5 +1,5 @@
 /**
- * Derive moderation button visibility from status + verification timestamps.
+ * Derive moderation button visibility from status + email verification.
  * Mirrors the vendor shop view rules so the table stays consistent.
  */
 import type { VendorModerationCapabilities } from "@/types/vendor-moderation-capabilities";
@@ -7,15 +7,13 @@ import type { VendorStatusFields } from "@/types/vendor-status";
 import { getVendorProcessStatus } from "@/utils/vendor-status";
 
 /**
- * @param vendor - Needs status + optional email/WhatsApp verification timestamps
+ * @param vendor - Needs status + optional email verification timestamp
  */
 export function getVendorModerationCapabilities(
   vendor: VendorStatusFields,
 ): VendorModerationCapabilities {
   const process = getVendorProcessStatus(vendor);
-  const bothChannelsVerified = Boolean(
-    vendor.emailVerifiedAt && vendor.whatsappVerifiedAt,
-  );
+  const emailVerified = Boolean(vendor.emailVerifiedAt);
   const isApproved = vendor.status === "APPROVED";
   const isPending = vendor.status === "PENDING";
   const isRejected = vendor.status === "REJECTED";
@@ -23,13 +21,12 @@ export function getVendorModerationCapabilities(
 
   return {
     canEdit: isApproved,
-    canApprove: bothChannelsVerified && (isPending || isRejected),
-    canReject: bothChannelsVerified && isPending,
+    canApprove: emailVerified && (isPending || isRejected),
+    canReject: emailVerified && isPending,
     canSuspend: isApproved,
     canRestore: isSuspended,
     canReopen: isRejected,
     canResendEmail: process === "pending_email",
-    canResendWhatsapp: process === "pending_whatsapp",
   };
 }
 
@@ -48,7 +45,6 @@ export function countVendorModerationCapabilities(
     canRestore: 0,
     canReopen: 0,
     canResendEmail: 0,
-    canResendWhatsapp: 0,
   };
 
   for (const vendor of vendors) {

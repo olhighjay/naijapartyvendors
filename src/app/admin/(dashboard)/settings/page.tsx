@@ -3,11 +3,11 @@ import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { Label } from "@/components/ui/Label";
 import { Textarea } from "@/components/ui/Textarea";
-import { requireSuperAdmin } from "@/lib/auth";
+import { requirePermission } from "@/lib/auth";
 import { getSettings } from "@/services/settings";
 
 export default async function AdminSettingsPage() {
-  await requireSuperAdmin();
+  await requirePermission("settings.manage");
   const settings = await getSettings();
 
   return (

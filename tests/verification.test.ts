@@ -6,17 +6,21 @@ describe("verification helpers", () => {
     expect(VERIFICATION_TTL_MS).toBe(24 * 60 * 60 * 1000);
   });
 
-  it("requires both channels", () => {
+  it("requires email verification only", () => {
     expect(
       isFullyVerified({
-        emailVerifiedAt: new Date(),
-        whatsappVerifiedAt: null,
+        emailVerifiedAt: null,
       }),
     ).toBe(false);
     expect(
       isFullyVerified({
         emailVerifiedAt: new Date(),
-        whatsappVerifiedAt: new Date(),
+      }),
+    ).toBe(true);
+    expect(
+      isFullyVerified({
+        emailVerifiedAt: new Date(),
+        whatsappVerifiedAt: null,
       }),
     ).toBe(true);
   });

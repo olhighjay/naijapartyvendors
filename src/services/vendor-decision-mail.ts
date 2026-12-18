@@ -5,6 +5,12 @@
 import { sendEmail, type SendEmailResult } from "@/services/mail";
 import { getSettings } from "@/services/settings";
 import { getAppUrl } from "@/utils/app-url";
+import {
+  emailParagraph,
+  emailQuote,
+  escapeHtml,
+  renderTransactionalEmail,
+} from "@/utils/email-template";
 
 type DecisionMailVendor = {
   businessName: string;
@@ -40,13 +46,21 @@ export async function sendVendorApprovalEmail(
     `Thank you for listing with ${site}.`,
   ].join("\n");
 
-  const html = `
-    <p>Hello,</p>
-    <p>Good news — <strong>${escapeHtml(vendor.businessName)}</strong> has been approved and is now live on ${escapeHtml(site)}.</p>
-    <p><a href="${listingUrl}">View your listing</a></p>
-    <p>Visitors can find you in the directory and reach you on WhatsApp.</p>
-    <p>Thank you for listing with ${escapeHtml(site)}.</p>
-  `;
+  const html = renderTransactionalEmail({
+    siteName: site,
+    heading: "Your listing is live",
+    bodyHtml: [
+      emailParagraph("Hello,"),
+      emailParagraph(
+        `Good news — <strong>${escapeHtml(vendor.businessName)}</strong> has been approved and is now live on ${escapeHtml(site)}.`,
+      ),
+      emailParagraph(
+        "Visitors can find you in the directory and reach you on WhatsApp.",
+      ),
+      emailParagraph(`Thank you for listing with ${escapeHtml(site)}.`),
+    ].join(""),
+    cta: { href: listingUrl, label: "View your listing" },
+  });
 
   return sendEmail({ to, subject, text, html });
 }
@@ -86,29 +100,28 @@ export async function sendVendorRejectionEmail(
   }
   textLines.push(``, `— ${site}`);
 
-  const reasonHtml = trimmedReason
-    ? `<p><strong>Reason:</strong></p><p>${escapeHtml(trimmedReason)}</p>`
-    : "";
+  const reasonHtml = trimmedReason ? emailQuote(trimmedReason, "Reason") : "";
   const contactHtml = contact
-    ? `<p>If you have questions, reply to this email or contact <a href="mailto:${escapeHtml(contact)}">${escapeHtml(contact)}</a>.</p>`
-    : `<p>If you have questions, reply to this email.</p>`;
+    ? emailParagraph(
+        `If you have questions, reply to this email or contact <a href="mailto:${escapeHtml(contact)}" style="color:#1c5b4e;text-decoration:underline">${escapeHtml(contact)}</a>.`,
+      )
+    : emailParagraph("If you have questions, reply to this email.");
 
-  const html = `
-    <p>Hello,</p>
-    <p>Thank you for submitting <strong>${escapeHtml(vendor.businessName)}</strong> to ${escapeHtml(site)}.</p>
-    <p>After review, we are unable to approve this listing at this time.</p>
-    ${reasonHtml}
-    ${contactHtml}
-    <p>— ${escapeHtml(site)}</p>
-  `;
+  const html = renderTransactionalEmail({
+    siteName: site,
+    heading: "Listing update",
+    bodyHtml: [
+      emailParagraph("Hello,"),
+      emailParagraph(
+        `Thank you for submitting <strong>${escapeHtml(vendor.businessName)}</strong> to ${escapeHtml(site)}.`,
+      ),
+      emailParagraph(
+        "After review, we are unable to approve this listing at this time.",
+      ),
+      reasonHtml,
+      contactHtml,
+    ].join(""),
+  });
 
   return sendEmail({ to, subject, text: textLines.join("\n"), html });
-}
-
-function escapeHtml(value: string) {
-  return value
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;");
 }

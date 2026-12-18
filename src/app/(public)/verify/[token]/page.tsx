@@ -18,7 +18,7 @@ export default async function VerifyPage({ params }: PageProps) {
       actorType: "PUBLIC",
       actorLabel: outcome.businessName,
       entityType: "Vendor",
-      whatChanged: `${outcome.channel === "EMAIL" ? "Email" : "WhatsApp"} verification`,
+      whatChanged: "Email verification",
       from: "UNVERIFIED",
       to: "VERIFIED",
       metadata: {
@@ -38,8 +38,8 @@ export default async function VerifyPage({ params }: PageProps) {
           </h1>
           <p className="mt-3 text-muted">
             This verification link is invalid or has already been replaced.
-            Check your email or WhatsApp for the latest message, or contact
-            support if you need help.
+            Check your email for the latest message, or contact support if you
+            need help.
           </p>
         </>
       ) : null}
@@ -67,13 +67,13 @@ export default async function VerifyPage({ params }: PageProps) {
         <>
           <h1 className="font-display text-3xl font-semibold text-foreground">
             {outcome.status === "verified"
-              ? `${channelLabel(outcome.channel) === "email" ? "Email" : "WhatsApp"} verified`
-              : `${channelLabel(outcome.channel) === "email" ? "Email" : "WhatsApp"} already verified`}
+              ? "Email verified"
+              : "Email already verified"}
           </h1>
           <p className="mt-3 text-muted">
             {outcome.status === "verified" ? (
               <>
-                Your {channelLabel(outcome.channel)} for{" "}
+                Your email for{" "}
                 <span className="font-medium text-foreground">
                   {outcome.businessName}
                 </span>{" "}
@@ -81,7 +81,7 @@ export default async function VerifyPage({ params }: PageProps) {
               </>
             ) : (
               <>
-                Your {channelLabel(outcome.channel)} for{" "}
+                Your email for{" "}
                 <span className="font-medium text-foreground">
                   {outcome.businessName}
                 </span>{" "}
@@ -99,27 +99,7 @@ export default async function VerifyPage({ params }: PageProps) {
                 days.
               </p>
             </div>
-          ) : outcome.channel === "EMAIL" ? (
-            <div className="mt-4 space-y-2 text-sm text-muted">
-              {outcome.whatsappLinkSent ? (
-                <p>
-                  A WhatsApp verification link has been sent. Open WhatsApp and
-                  tap the link within 24 hours.
-                </p>
-              ) : (
-                <p>
-                  We could not send the WhatsApp verification link
-                  {outcome.whatsappLinkError
-                    ? `: ${outcome.whatsappLinkError}`
-                    : ". Contact support if you need help."}
-                </p>
-              )}
-            </div>
-          ) : (
-            <p className="mt-4 text-sm text-muted">
-              Please also open the verification link sent to your email.
-            </p>
-          )}
+          ) : null}
         </>
       ) : null}
 

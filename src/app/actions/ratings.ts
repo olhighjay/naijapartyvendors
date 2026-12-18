@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { requireAdmin } from "@/lib/auth";
+import { requirePermissionAction } from "@/lib/auth";
 import { adminAuditActor, logAudit } from "@/services/audit";
 import { getClientIp } from "@/utils/request";
 import {
@@ -96,7 +96,7 @@ export async function submitRating(
 export async function flagRatingAction(
   input: FormData | { id: string; flagReason: string },
 ): Promise<ActionResult<SubmitRatingData>> {
-  const admin = await requireAdmin();
+  const admin = await requirePermissionAction("ratings.write");
   try {
     const raw =
       input instanceof FormData ? Object.fromEntries(input.entries()) : input;
@@ -126,7 +126,7 @@ export async function flagRatingAction(
 export async function softDeleteRatingAction(
   id: string,
 ): Promise<ActionResult<SubmitRatingData>> {
-  const admin = await requireAdmin();
+  const admin = await requirePermissionAction("ratings.write");
   try {
     const { rating, ratingAverage, ratingCount } = await softDeleteRating(id);
     await revalidateVendorPaths(rating.vendorId);
@@ -147,7 +147,7 @@ export async function softDeleteRatingAction(
 export async function unflagRatingAction(
   id: string,
 ): Promise<ActionResult<SubmitRatingData>> {
-  const admin = await requireAdmin();
+  const admin = await requirePermissionAction("ratings.write");
   try {
     const { rating, ratingAverage, ratingCount } = await unflagRating(id);
     await revalidateVendorPaths(rating.vendorId);
@@ -168,7 +168,7 @@ export async function unflagRatingAction(
 export async function restoreRatingAction(
   id: string,
 ): Promise<ActionResult<SubmitRatingData>> {
-  const admin = await requireAdmin();
+  const admin = await requirePermissionAction("ratings.write");
   try {
     const { rating, ratingAverage, ratingCount } = await restoreRating(id);
     await revalidateVendorPaths(rating.vendorId);
@@ -189,7 +189,7 @@ export async function restoreRatingAction(
 export async function banReviewerAction(
   reviewerId: string,
 ): Promise<ActionResult> {
-  const admin = await requireAdmin();
+  const admin = await requirePermissionAction("ratings.write");
   try {
     await banReviewer(reviewerId);
     revalidatePath("/admin/ratings");
@@ -211,7 +211,7 @@ export async function banReviewerAction(
 export async function unbanReviewerAction(
   reviewerId: string,
 ): Promise<ActionResult> {
-  const admin = await requireAdmin();
+  const admin = await requirePermissionAction("ratings.write");
   try {
     await unbanReviewer(reviewerId);
     revalidatePath("/admin/ratings");

@@ -1,4 +1,4 @@
-/** Analytics cookie consent (client-only). Safe to import from client components. */
+/** Cookie consent preference (client-only). Safe to import from client components. */
 
 export type CookieConsentValue = "accepted" | "rejected";
 

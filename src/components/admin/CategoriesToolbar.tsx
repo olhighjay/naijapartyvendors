@@ -8,6 +8,7 @@ import { useState } from "react";
 export function CategoriesToolbar({
   params,
   categoriesForExport,
+  canExport = true,
 }: {
   params: {
     search?: string;
@@ -21,10 +22,12 @@ export function CategoriesToolbar({
     status: string;
     slug: string;
   }>;
+  canExport?: boolean;
 }) {
   const [filtersOpen, setFiltersOpen] = useState(Boolean(params.status));
 
   function exportCsv() {
+    if (!canExport) return;
     const header = ["S/N", "Category", "Description", "Brand Number", "Status", "Slug"];
     const lines = categoriesForExport.map((row) =>
       [row.sn, row.name, row.description, row.brandNumber, row.status, row.slug]
@@ -78,22 +81,24 @@ export function CategoriesToolbar({
           Apply
         </button>
 
-        <div className="ml-auto">
-          <button
-            type="button"
-            onClick={exportCsv}
-            className="inline-flex h-10 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground transition hover:bg-primary/90"
-          >
-            Export Data
-            <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.8">
-              <path
-                d="M14 3h7v7M10 14 21 3M21 14v6a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h6"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            </svg>
-          </button>
-        </div>
+        {canExport ? (
+          <div className="ml-auto">
+            <button
+              type="button"
+              onClick={exportCsv}
+              className="inline-flex h-10 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground transition hover:bg-primary/90"
+            >
+              Export Data
+              <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.8">
+                <path
+                  d="M14 3h7v7M10 14 21 3M21 14v6a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h6"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </svg>
+            </button>
+          </div>
+        ) : null}
 
         {filtersOpen ? (
           <div className="w-full max-w-xs rounded-xl bg-[#faf8f2] p-3">

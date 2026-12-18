@@ -1,14 +1,13 @@
 /**
- * Vendor email / WhatsApp verification service.
+ * Vendor email verification service.
  *
  * Flow after registration:
  * 1. `issueRegistrationVerifications` creates an EMAIL token and sends the link
  * 2. User opens `/verify/[token]` → `consumeVerificationToken`
- * 3. On successful EMAIL verify, we automatically `issueWhatsAppVerification`
- * 4. After both are verified, admin sees “Pending review” and can approve
+ * 3. On successful EMAIL verify, the listing is ready for admin review
  *
- * Tokens live in the `VendorVerification` table; Vendor gets
- * `emailVerifiedAt` / `whatsappVerifiedAt` timestamps when consumed.
+ * Tokens live in the `VendorVerification` table; Vendor gets `emailVerifiedAt`
+ * when consumed. WhatsApp number remains a contact field only (not verified).
  */
 import { randomBytes } from "node:crypto";
 import type { VerificationChannel } from "@/generated/prisma/client";
@@ -22,7 +21,11 @@ import {
 import { prisma } from "@/services/db";
 import { sendEmail } from "@/services/mail";
 import { getSettings } from "@/services/settings";
-import { sendWhatsAppText } from "@/services/whatsapp-notify";
+import {
+  emailParagraph,
+  escapeHtml,
+  renderTransactionalEmail,
+} from "@/utils/email-template";
 
 // Re-export helpers so callers can import from this service module
 export { VERIFICATION_TTL_MS, channelLabel, isFullyVerified };
@@ -33,129 +36,89 @@ export { VERIFICATION_TTL_MS, channelLabel, isFullyVerified };
  */
 export type VerificationOutcome =
   | {
-      status: "verified"; // first successful use of a valid token
+      status: "verified";
       channel: VerificationChannel;
       bothVerified: boolean;
       businessName: string;
-      /** Set when email verification triggers the WhatsApp link. */
-      whatsappLinkSent?: boolean;
-      whatsappLinkError?: string;
     }
   | {
-      status: "already_verified"; // link opened again after channel was verified
+      status: "already_verified";
       channel: VerificationChannel;
       bothVerified: boolean;
       businessName: string;
-      whatsappLinkSent?: boolean;
-      whatsappLinkError?: string;
     }
   | {
-      status: "expired"; // past expiresAt or already marked used
+      status: "expired";
       channel: VerificationChannel;
-      token: string; // kept so the UI can offer “resend”
+      token: string;
       businessName: string;
     }
-  | { status: "invalid" }; // unknown token / wrong order (WA before email)
+  | { status: "invalid" };
 
 /** Cryptographically random 64-char hex string used in the verify URL */
 function newToken() {
   return randomBytes(32).toString("hex");
 }
 
-/**
- * Compute expiry timestamp = now + TTL (default 24h).
- * @param from - Start time (defaults to now)
- */
 function expiresAt(from = new Date()) {
   return new Date(from.getTime() + VERIFICATION_TTL_MS);
 }
 
 /**
- * Create a new verification token for a vendor + channel.
- * Marks any previous unused tokens for that channel as used so only the latest link works.
- *
- * @param vendorId - Vendor.id
- * @param channel  - EMAIL or WHATSAPP
- * @returns The created VendorVerification row (includes `.token`)
+ * Create a new email verification token for a vendor.
+ * Marks any previous unused EMAIL tokens as used so only the latest link works.
  */
-async function createToken(vendorId: string, channel: VerificationChannel) {
-  // Invalidate unused tokens for this channel so only the latest link works.
+async function createEmailToken(vendorId: string) {
   await prisma.vendorVerification.updateMany({
-    where: { vendorId, channel, usedAt: null },
+    where: { vendorId, channel: "EMAIL", usedAt: null },
     data: { usedAt: new Date() },
   });
 
   return prisma.vendorVerification.create({
     data: {
       vendorId,
-      channel,
+      channel: "EMAIL",
       token: newToken(),
       expiresAt: expiresAt(),
     },
   });
 }
 
-/**
- * Send the verification URL over email or WhatsApp Cloud API.
- * If SMTP / WA env vars are missing, the mail/whatsapp helpers log the link to the console.
- *
- * @param opts.channel        - EMAIL → nodemailer; WHATSAPP → Meta Cloud API
- * @param opts.businessName   - Used in message copy
- * @param opts.email          - Required for EMAIL channel
- * @param opts.whatsappNumber - Digits (234…) for WA channel
- * @param opts.token          - Raw token embedded in `/verify/{token}`
- */
-async function sendChannelLink(opts: {
-  channel: VerificationChannel;
+async function sendEmailVerificationLink(opts: {
   businessName: string;
-  email: string | null;
-  whatsappNumber: string;
+  email: string;
   token: string;
 }) {
-  const link = verificationUrl(opts.token); // absolute URL using APP_URL
+  const link = verificationUrl(opts.token);
   const settings = await getSettings();
   const site = settings.siteName || "Naija Party Vendors";
-
-  if (opts.channel === "EMAIL") {
-    if (!opts.email?.trim()) {
-      return { ok: false as const, error: "No email on this listing." };
-    }
-    const subject = `Verify your email for ${opts.businessName}`;
-    // Plain-text fallback for clients that strip HTML
-    const text = [
-      `Hello,`,
-      ``,
-      `Please verify the email for ${opts.businessName} on ${site}.`,
-      `This link expires in 24 hours:`,
-      link,
-      ``,
-      `If you did not submit this listing, you can ignore this message.`,
-    ].join("\n");
-    const html = `
-      <p>Hello,</p>
-      <p>Please verify the email for <strong>${opts.businessName}</strong> on ${site}.</p>
-      <p><a href="${link}">Verify email</a></p>
-      <p>This link expires in 24 hours.</p>
-      <p>If you did not submit this listing, you can ignore this message.</p>
-    `;
-    return sendEmail({ to: opts.email.trim(), subject, text, html });
-  }
-
-  // WhatsApp path
-  const body = [
-    `${site}: please verify WhatsApp for ${opts.businessName}.`,
-    `Tap this link within 24 hours:`,
+  const subject = `Verify your email for ${opts.businessName}`;
+  const text = [
+    `Hello,`,
+    ``,
+    `Please verify the email for ${opts.businessName} on ${site}.`,
+    `This link expires in 24 hours:`,
     link,
+    ``,
+    `If you did not submit this listing, you can ignore this message.`,
   ].join("\n");
-  return sendWhatsAppText({ toDigits234: opts.whatsappNumber, body });
+  const html = renderTransactionalEmail({
+    siteName: site,
+    heading: "Verify your email",
+    bodyHtml: [
+      emailParagraph("Hello,"),
+      emailParagraph(
+        `Please verify the email for <strong>${escapeHtml(opts.businessName)}</strong> on ${escapeHtml(site)}.`,
+      ),
+    ].join(""),
+    cta: { href: link, label: "Verify email" },
+    note: "This link expires in 24 hours. If you did not submit this listing, you can ignore this message.",
+  });
+  return sendEmail({ to: opts.email.trim(), subject, text, html });
 }
 
 /**
- * After registration: create + send the EMAIL verification only.
- * WhatsApp is intentionally delayed until email succeeds.
- *
- * @param vendorId - Newly created Vendor.id
- * @returns Whether the email send succeeded (and optional error text)
+ * After registration: create + send the EMAIL verification link.
  */
 export async function issueRegistrationVerifications(vendorId: string) {
   const vendor = await prisma.vendor.findUnique({ where: { id: vendorId } });
@@ -164,12 +127,10 @@ export async function issueRegistrationVerifications(vendorId: string) {
     throw new DomainError("Business email is required for verification.", "email");
   }
 
-  const emailToken = await createToken(vendorId, "EMAIL");
-  const emailSend = await sendChannelLink({
-    channel: "EMAIL",
+  const emailToken = await createEmailToken(vendorId);
+  const emailSend = await sendEmailVerificationLink({
     businessName: vendor.businessName,
     email: vendor.email,
-    whatsappNumber: vendor.whatsappNumber,
     token: emailToken.token,
   });
 
@@ -180,54 +141,11 @@ export async function issueRegistrationVerifications(vendorId: string) {
 }
 
 /**
- * Send WhatsApp verification only after email is already verified.
- *
- * @param vendorId - Vendor.id
- * @returns sent/skipped flags + optional error (skipped = nothing to do / not ready)
- */
-export async function issueWhatsAppVerification(vendorId: string) {
-  const vendor = await prisma.vendor.findUnique({ where: { id: vendorId } });
-  if (!vendor) throw new DomainError("Vendor not found.");
-
-  // Gate: email must come first
-  if (!vendor.emailVerifiedAt) {
-    return {
-      sent: false as const,
-      skipped: true as const,
-      error: "Email must be verified before a WhatsApp link can be sent.",
-    };
-  }
-
-  // Already done — nothing to send
-  if (vendor.whatsappVerifiedAt) {
-    return { sent: false as const, skipped: true as const, error: undefined };
-  }
-
-  const token = await createToken(vendorId, "WHATSAPP");
-  const sent = await sendChannelLink({
-    channel: "WHATSAPP",
-    businessName: vendor.businessName,
-    email: vendor.email,
-    whatsappNumber: vendor.whatsappNumber,
-    token: token.token,
-  });
-
-  return {
-    sent: sent.ok,
-    skipped: false as const,
-    error: sent.ok ? undefined : sent.error,
-  };
-}
-
-/**
  * Consume a verification token from the public `/verify/[token]` page.
  *
  * Side effects on success:
  * - Marks the token used
- * - Sets Vendor.emailVerifiedAt or whatsappVerifiedAt
- * - If EMAIL just verified → auto-sends WhatsApp link
- *
- * @param token - The hex token from the URL
+ * - Sets Vendor.emailVerifiedAt
  */
 export async function consumeVerificationToken(token: string): Promise<VerificationOutcome> {
   const record = await prisma.vendorVerification.findUnique({
@@ -238,52 +156,38 @@ export async function consumeVerificationToken(token: string): Promise<Verificat
           id: true,
           businessName: true,
           emailVerifiedAt: true,
-          whatsappVerifiedAt: true,
         },
       },
     },
   });
 
-  // Unknown token string
   if (!record) return { status: "invalid" };
 
-  const channel = record.channel;
+  // Legacy WhatsApp verification links are no longer used.
+  if (record.channel !== "EMAIL") {
+    if (record.vendor.emailVerifiedAt) {
+      return {
+        status: "already_verified",
+        channel: "EMAIL",
+        bothVerified: true,
+        businessName: record.vendor.businessName,
+      };
+    }
+    return { status: "invalid" };
+  }
 
-  // Has this channel already been verified on the vendor?
-  const already =
-    channel === "EMAIL"
-      ? Boolean(record.vendor.emailVerifiedAt)
-      : Boolean(record.vendor.whatsappVerifiedAt);
+  const channel = record.channel;
+  const already = Boolean(record.vendor.emailVerifiedAt);
 
   if (already) {
-    const fresh = await prisma.vendor.findUniqueOrThrow({
-      where: { id: record.vendorId },
-      select: {
-        id: true,
-        businessName: true,
-        emailVerifiedAt: true,
-        whatsappVerifiedAt: true,
-      },
-    });
-    let whatsappLinkSent: boolean | undefined;
-    let whatsappLinkError: string | undefined;
-    // Re-opening an email link: still try to push WhatsApp if needed
-    if (channel === "EMAIL" && !fresh.whatsappVerifiedAt) {
-      const wa = await issueWhatsAppVerification(fresh.id);
-      whatsappLinkSent = wa.sent;
-      whatsappLinkError = wa.error;
-    }
     return {
       status: "already_verified",
       channel,
-      bothVerified: isFullyVerified(fresh),
-      businessName: fresh.businessName,
-      whatsappLinkSent,
-      whatsappLinkError,
+      bothVerified: true,
+      businessName: record.vendor.businessName,
     };
   }
 
-  // Used or past expiry → show resend UI
   if (record.usedAt || record.expiresAt.getTime() <= Date.now()) {
     return {
       status: "expired",
@@ -293,18 +197,6 @@ export async function consumeVerificationToken(token: string): Promise<Verificat
     };
   }
 
-  // WhatsApp links are only valid after email verification.
-  if (channel === "WHATSAPP" && !record.vendor.emailVerifiedAt) {
-    return { status: "invalid" };
-  }
-
-  // Stamp the correct verified-at column
-  const data =
-    channel === "EMAIL"
-      ? { emailVerifiedAt: new Date() }
-      : { whatsappVerifiedAt: new Date() };
-
-  // Atomically: burn the token + update the vendor
   await prisma.$transaction([
     prisma.vendorVerification.update({
       where: { id: record.id },
@@ -312,22 +204,13 @@ export async function consumeVerificationToken(token: string): Promise<Verificat
     }),
     prisma.vendor.update({
       where: { id: record.vendorId },
-      data,
+      data: { emailVerifiedAt: new Date() },
     }),
   ]);
 
-  // After email verify → kick off WhatsApp automatically
-  let whatsappLinkSent: boolean | undefined;
-  let whatsappLinkError: string | undefined;
-  if (channel === "EMAIL") {
-    const wa = await issueWhatsAppVerification(record.vendorId);
-    whatsappLinkSent = wa.sent;
-    whatsappLinkError = wa.error;
-  }
-
   const fresh = await prisma.vendor.findUniqueOrThrow({
     where: { id: record.vendorId },
-    select: { businessName: true, emailVerifiedAt: true, whatsappVerifiedAt: true },
+    select: { businessName: true, emailVerifiedAt: true },
   });
 
   return {
@@ -335,18 +218,11 @@ export async function consumeVerificationToken(token: string): Promise<Verificat
     channel,
     bothVerified: isFullyVerified(fresh),
     businessName: fresh.businessName,
-    whatsappLinkSent,
-    whatsappLinkError,
   };
 }
 
 /**
- * Admin: resend the verification link for the step the vendor has not completed yet
- * (email first, then WhatsApp). Used from the vendors table menu / detail page.
- *
- * @param vendorId - Vendor.id
- * @returns Which channel was sent + business name for toast copy
- * @throws DomainError if vendor missing, not PENDING, already fully verified, or send failed
+ * Admin: resend the email verification link when still outstanding.
  */
 export async function adminResendPendingVerification(vendorId: string) {
   const vendor = await prisma.vendor.findUnique({ where: { id: vendorId } });
@@ -355,7 +231,6 @@ export async function adminResendPendingVerification(vendorId: string) {
     throw new DomainError("Verification links can only be resent for pending vendors.");
   }
 
-  // Still need email
   if (!vendor.emailVerifiedAt) {
     const result = await issueRegistrationVerifications(vendorId);
     if (!result.emailSent) {
@@ -367,34 +242,13 @@ export async function adminResendPendingVerification(vendorId: string) {
     };
   }
 
-  // Email done, WhatsApp outstanding
-  if (!vendor.whatsappVerifiedAt) {
-    const result = await issueWhatsAppVerification(vendorId);
-    if (result.skipped) {
-      throw new DomainError(
-        result.error || "WhatsApp verification is not available for this vendor.",
-      );
-    }
-    if (!result.sent) {
-      throw new DomainError(result.error || "Could not send the WhatsApp verification link.");
-    }
-    return {
-      channel: "WHATSAPP" as const,
-      businessName: vendor.businessName,
-    };
-  }
-
-  // Both done → admin should review, not resend
   throw new DomainError(
-    "This vendor has completed email and WhatsApp verification and is awaiting review.",
+    "This vendor has verified their email and is awaiting review.",
   );
 }
 
 /**
- * Public resend: user has an expired (or still-valid unused) token and asks for a new link.
- * We look up the old token only to learn vendorId + channel, then create a fresh token.
- *
- * @param token - Token from the expired verify URL
+ * Public resend: user has an expired token and asks for a new email link.
  */
 export async function resendVerificationFromToken(token: string) {
   const record = await prisma.vendorVerification.findUnique({
@@ -405,9 +259,7 @@ export async function resendVerificationFromToken(token: string) {
           id: true,
           businessName: true,
           email: true,
-          whatsappNumber: true,
           emailVerifiedAt: true,
-          whatsappVerifiedAt: true,
         },
       },
     },
@@ -415,35 +267,29 @@ export async function resendVerificationFromToken(token: string) {
 
   if (!record) throw new DomainError("This verification link is not valid.");
 
-  const channel = record.channel;
-  const already =
-    channel === "EMAIL"
-      ? Boolean(record.vendor.emailVerifiedAt)
-      : Boolean(record.vendor.whatsappVerifiedAt);
+  if (record.channel !== "EMAIL") {
+    throw new DomainError(
+      "This link is no longer used. Check your email for the verification message.",
+    );
+  }
 
-  // Nothing to resend — already verified on this channel
-  if (already) {
+  if (record.vendor.emailVerifiedAt) {
     return {
       alreadyVerified: true as const,
-      channel,
-      bothVerified: isFullyVerified(record.vendor),
+      channel: "EMAIL" as const,
+      bothVerified: true,
       businessName: record.vendor.businessName,
     };
   }
 
-  if (channel === "WHATSAPP" && !record.vendor.emailVerifiedAt) {
-    throw new DomainError(
-      "Verify your email first. The WhatsApp link is only sent after email confirmation.",
-    );
+  if (!record.vendor.email?.trim()) {
+    throw new DomainError("No email on this listing.");
   }
 
-  // New token + send on the same channel
-  const fresh = await createToken(record.vendorId, channel);
-  const sent = await sendChannelLink({
-    channel,
+  const fresh = await createEmailToken(record.vendorId);
+  const sent = await sendEmailVerificationLink({
     businessName: record.vendor.businessName,
     email: record.vendor.email,
-    whatsappNumber: record.vendor.whatsappNumber,
     token: fresh.token,
   });
 
@@ -453,7 +299,7 @@ export async function resendVerificationFromToken(token: string) {
 
   return {
     alreadyVerified: false as const,
-    channel,
+    channel: "EMAIL" as const,
     businessName: record.vendor.businessName,
     sent: true as const,
   };

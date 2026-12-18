@@ -50,11 +50,14 @@ export function AdminRatingsList({
   page,
   pageSize,
   total,
+  readOnly = false,
 }: {
   ratings: AdminRatingListItem[];
   page: number;
   pageSize: number;
   total: number;
+  /** Support role: view only, no moderation menu. */
+  readOnly?: boolean;
 }) {
   const router = useRouter();
   const showToast = useToastStore((state) => state.showToast);
@@ -166,36 +169,38 @@ export function AdminRatingsList({
                   ) : null}
                 </div>
 
-                <RatingsRowActionsMenu
-                  reviewerName={rating.reviewer.name}
-                  status={rating.status}
-                  reviewerStatus={rating.reviewer.status}
-                  open={openMenuId === rating.id}
-                  menuRef={openMenuId === rating.id ? menuRef : undefined}
-                  disabled={pending}
-                  onToggle={() =>
-                    setOpenMenuId((current) =>
-                      current === rating.id ? null : rating.id,
-                    )
-                  }
-                  onClose={() => setOpenMenuId(null)}
-                  onFlag={() => setFlagTarget(rating)}
-                  onUnflag={() =>
-                    run("unflagged", () => unflagRatingAction(rating.id))
-                  }
-                  onDelete={() => void onSoftDelete(rating.id)}
-                  onRestore={() =>
-                    run("restored", () => restoreRatingAction(rating.id))
-                  }
-                  onBanReviewer={() =>
-                    void onBan(rating.reviewer.id, rating.reviewer.name)
-                  }
-                  onUnbanReviewer={() =>
-                    run("reviewer unbanned", () =>
-                      unbanReviewerAction(rating.reviewer.id),
-                    )
-                  }
-                />
+                {!readOnly ? (
+                  <RatingsRowActionsMenu
+                    reviewerName={rating.reviewer.name}
+                    status={rating.status}
+                    reviewerStatus={rating.reviewer.status}
+                    open={openMenuId === rating.id}
+                    menuRef={openMenuId === rating.id ? menuRef : undefined}
+                    disabled={pending}
+                    onToggle={() =>
+                      setOpenMenuId((current) =>
+                        current === rating.id ? null : rating.id,
+                      )
+                    }
+                    onClose={() => setOpenMenuId(null)}
+                    onFlag={() => setFlagTarget(rating)}
+                    onUnflag={() =>
+                      run("unflagged", () => unflagRatingAction(rating.id))
+                    }
+                    onDelete={() => void onSoftDelete(rating.id)}
+                    onRestore={() =>
+                      run("restored", () => restoreRatingAction(rating.id))
+                    }
+                    onBanReviewer={() =>
+                      void onBan(rating.reviewer.id, rating.reviewer.name)
+                    }
+                    onUnbanReviewer={() =>
+                      run("reviewer unbanned", () =>
+                        unbanReviewerAction(rating.reviewer.id),
+                      )
+                    }
+                  />
+                ) : null}
               </div>
             </article>
           ))}
@@ -204,14 +209,16 @@ export function AdminRatingsList({
 
       <VendorsPagination page={page} pageSize={pageSize} total={total} />
 
-      <FlagRatingDialog
-        open={Boolean(flagTarget)}
-        pending={pending}
-        reviewerName={flagTarget?.reviewer.name}
-        initialReason={flagTarget?.flagReason ?? null}
-        onClose={() => setFlagTarget(null)}
-        onSubmit={onFlagSubmit}
-      />
+      {!readOnly ? (
+        <FlagRatingDialog
+          open={Boolean(flagTarget)}
+          pending={pending}
+          reviewerName={flagTarget?.reviewer.name}
+          initialReason={flagTarget?.flagReason ?? null}
+          onClose={() => setFlagTarget(null)}
+          onSubmit={onFlagSubmit}
+        />
+      ) : null}
     </>
   );
 }

@@ -24,7 +24,7 @@ export function AdminPageHeader({ admin }: { admin: AuthAdmin }) {
   );
   const { breadcrumbs, addHref, addAction, addLabel } = resolveAdminPageHeader(
     pathname,
-    admin.role === "SUPER_ADMIN",
+    admin.role,
   );
 
   const label = addLabel ?? "+ Add New";

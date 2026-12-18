@@ -7,7 +7,7 @@ import {
   replyAsSupport,
 } from "@/services/support";
 import { adminAuditActor, logAudit } from "@/services/audit";
-import { requireAdmin } from "@/lib/auth";
+import { requirePermissionAction } from "@/lib/auth";
 import { DomainError } from "@/utils/errors";
 import {
   failure,
@@ -34,7 +34,7 @@ function revalidateTicket(ticketId: string, publicToken?: string | null) {
 export async function adminReplySupportAction(
   formData: FormData,
 ): Promise<ActionResult> {
-  const admin = await requireAdmin();
+  const admin = await requirePermissionAction("support.manage");
   const data = toRawObject(formData);
   const ticketId = String(data.ticketId ?? "");
   try {
@@ -61,7 +61,7 @@ export async function adminReplySupportAction(
 export async function adminCloseSupportAction(
   formData: FormData,
 ): Promise<ActionResult> {
-  const admin = await requireAdmin();
+  const admin = await requirePermissionAction("support.manage");
   const data = toRawObject(formData);
   const ticketId = String(data.ticketId ?? "");
   try {
@@ -89,7 +89,7 @@ export async function adminCloseSupportAction(
 export async function adminReopenSupportAction(
   formData: FormData,
 ): Promise<ActionResult> {
-  const admin = await requireAdmin();
+  const admin = await requirePermissionAction("support.manage");
   const data = toRawObject(formData);
   const ticketId = String(data.ticketId ?? "");
   try {

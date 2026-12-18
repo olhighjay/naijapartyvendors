@@ -1,9 +1,9 @@
 /**
- * Small shared helpers for email / WhatsApp verification (no DB access).
+ * Small shared helpers for email verification (no DB access).
  * Heavier logic lives in `@/services/verification`.
  */
 
-/** Which channel a verification token belongs to */
+/** Which channel a verification token belongs to (EMAIL is the only active path). */
 export type VerificationChannel = "EMAIL" | "WHATSAPP";
 
 /**
@@ -13,20 +13,17 @@ export type VerificationChannel = "EMAIL" | "WHATSAPP";
 export const VERIFICATION_TTL_MS = 24 * 60 * 60 * 1000;
 
 /**
- * True when both email and WhatsApp timestamps are set.
- *
- * @param v - Object with the two nullable Date fields from Vendor
+ * True when the vendor has completed registration verification (email).
  */
 export function isFullyVerified(v: {
   emailVerifiedAt: Date | null;
-  whatsappVerifiedAt: Date | null;
+  whatsappVerifiedAt?: Date | null;
 }) {
-  return Boolean(v.emailVerifiedAt && v.whatsappVerifiedAt);
+  return Boolean(v.emailVerifiedAt);
 }
 
 /**
  * Human-readable channel name for UI copy.
- * @param channel - EMAIL | WHATSAPP
  */
 export function channelLabel(channel: VerificationChannel) {
   return channel === "EMAIL" ? "email" : "WhatsApp";
@@ -34,8 +31,7 @@ export function channelLabel(channel: VerificationChannel) {
 
 /**
  * Success toast / paragraph after a public resend.
- * @param channel - Which link was just sent
  */
-export function resendSuccessMessage(channel: VerificationChannel) {
+export function resendSuccessMessage(channel: VerificationChannel = "EMAIL") {
   return `A new ${channelLabel(channel)} verification link has been sent. It expires in 24 hours.`;
 }

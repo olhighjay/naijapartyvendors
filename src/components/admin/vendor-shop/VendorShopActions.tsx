@@ -3,9 +3,9 @@
  *
  * Visibility rules:
  * - Edit + Suspend → APPROVED only
- * - Approve + Reject → both email and WhatsApp verified (pending review / re-approve)
+ * - Approve + Reject → email verified (pending review / re-approve)
  * - Restore → SUSPENDED
- * - Resend verify → outstanding email or WhatsApp step
+ * - Resend verify → outstanding email step
  *
  * Buttons share one flex row and wrap only when the viewport is too narrow.
  */
@@ -37,13 +37,11 @@ export function VendorShopActions({
   businessName,
   status,
   emailVerifiedAt,
-  whatsappVerifiedAt,
 }: {
   vendorId: string;
   businessName: string;
   status: string;
   emailVerifiedAt: string | null;
-  whatsappVerifiedAt: string | null;
 }) {
   const router = useRouter();
   const showToast = useToastStore((state) => state.showToast);
@@ -54,10 +52,8 @@ export function VendorShopActions({
   const capabilities = getVendorModerationCapabilities({
     status,
     emailVerifiedAt,
-    whatsappVerifiedAt,
   });
-  const canResend =
-    capabilities.canResendEmail || capabilities.canResendWhatsapp;
+  const canResend = capabilities.canResendEmail;
 
   async function runAction(
     action: () => Promise<void>,
@@ -167,9 +163,7 @@ export function VendorShopActions({
               type="submit"
               className={`${actionButtonBase} border border-border bg-white text-foreground hover:bg-[#faf8f2]`}
             >
-              {capabilities.canResendEmail
-                ? "Resend email link"
-                : "Resend WhatsApp link"}
+              Resend email link
             </button>
           </form>
         ) : null}

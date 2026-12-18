@@ -298,18 +298,16 @@ function processStatusWhere(
       // PENDING and email not verified yet
       return { status: "PENDING", emailVerifiedAt: null };
     case "pending_whatsapp":
-      // Email done, WhatsApp not done
+      // Legacy filter: WhatsApp verification removed — same as pending review
       return {
         status: "PENDING",
         emailVerifiedAt: { not: null },
-        whatsappVerifiedAt: null,
       };
     case "pending_review":
-      // Both verified; waiting on admin
+      // Email verified; waiting on admin
       return {
         status: "PENDING",
         emailVerifiedAt: { not: null },
-        whatsappVerifiedAt: { not: null },
       };
     case "active":
     case "APPROVED":
@@ -536,7 +534,7 @@ export async function createVendor(input: VendorInput, options: CreateVendorOpti
   }
 
   const approveNow = options.source === "admin" && options.approve === true;
-  // Admin-entered contacts are trusted; public registrations must verify both channels.
+  // Admin-entered contacts are trusted; public registrations must verify email.
   const verifiedAt = options.source === "admin" ? new Date() : null;
   const coords = resolveVendorCoordinates({
     state,
@@ -732,7 +730,6 @@ export function missingForApproval(v: {
   whatsappNumber: string;
   slug: string;
   emailVerifiedAt?: Date | null;
-  whatsappVerifiedAt?: Date | null;
 }) {
   const missing: string[] = [];
   if (!v.businessName?.trim()) missing.push("businessName");
@@ -744,7 +741,6 @@ export function missingForApproval(v: {
   if (!v.whatsappNumber?.trim()) missing.push("whatsappNumber");
   if (!v.slug?.trim()) missing.push("slug");
   if (!v.emailVerifiedAt) missing.push("email verification");
-  if (!v.whatsappVerifiedAt) missing.push("WhatsApp verification");
   return missing;
 }
 

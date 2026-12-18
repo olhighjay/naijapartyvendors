@@ -4,7 +4,7 @@ import { getSettings } from "@/services/settings";
 
 export const metadata: Metadata = {
   title: "Privacy policy",
-  description: "How Naija Party Vendors uses cookies and analytics.",
+  description: "How Naija Party Vendors uses cookies and handles personal information.",
 };
 
 export default async function PrivacyPage() {
@@ -20,30 +20,32 @@ export default async function PrivacyPage() {
           <h2 className="font-display text-xl font-semibold text-foreground">Who we are</h2>
           <p>
             {settings.siteName} is a public directory of event and party vendors in Nigeria.
-            Visitors can browse listings and contact vendors on WhatsApp. Vendors register for
-            review; administrators manage approvals.
+            Visitors can browse listings and contact vendors on WhatsApp. Vendors can submit a
+            listing for review before it appears publicly.
           </p>
         </section>
 
         <section className="space-y-2">
           <h2 className="font-display text-xl font-semibold text-foreground">Essential cookies</h2>
           <p>
-            We use essential cookies to keep the site working — for example securing administrator
-            sign-in. These are required for the service and are not used for advertising.
+            We use essential cookies to keep the site secure and working properly. These are
+            required for the service and are not used for advertising.
           </p>
         </section>
 
         <section className="space-y-2">
-          <h2 className="font-display text-xl font-semibold text-foreground">Analytics</h2>
+          <h2 className="font-display text-xl font-semibold text-foreground">Optional cookies</h2>
           <p>
-            With your permission, we use Google Analytics 4 to understand traffic and product usage
-            (for example which vendor pages are viewed). Analytics cookies load only after you
-            choose <strong>Accept analytics</strong> on the cookie banner. You can reject analytics
-            and still use the directory.
+            With your consent, we may use optional cookies (including third-party measurement
+            tools) to understand how visitors use the directory — for example which pages are
+            viewed — so we can improve the experience. These cookies are only set after you choose{" "}
+            <strong>Accept cookies</strong> on the cookie settings banner. You can choose{" "}
+            <strong>Reject optional cookies</strong> and continue using the directory.
           </p>
           <p>
-            When analytics is enabled, Google may process data according to its own policies. We
-            configure IP anonymization where available.
+            When optional cookies are enabled, third-party providers may process data according to
+            their own policies. We configure privacy-friendly options such as IP anonymization
+            where available.
           </p>
         </section>
 

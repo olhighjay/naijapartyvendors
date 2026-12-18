@@ -1,10 +1,10 @@
 /**
- * Asks for analytics cookie consent before GA4 loads.
+ * Cookie consent banner. Optional/measurement cookies (e.g. GA4) load only after accept.
  */
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useSyncExternalStore } from "react";
 import {
   COOKIE_CONSENT_CHANGED_EVENT,
   getCookieConsent,
@@ -12,20 +12,31 @@ import {
   type CookieConsentValue,
 } from "@/utils/cookie-consent";
 
+type ConsentState = CookieConsentValue | null | undefined;
+
+function subscribe(onStoreChange: () => void) {
+  window.addEventListener(COOKIE_CONSENT_CHANGED_EVENT, onStoreChange);
+  return () => {
+    window.removeEventListener(COOKIE_CONSENT_CHANGED_EVENT, onStoreChange);
+  };
+}
+
+function getClientSnapshot(): ConsentState {
+  return getCookieConsent();
+}
+
+/** SSR / pre-hydration: hide banner until we can read localStorage. */
+function getServerSnapshot(): ConsentState {
+  return undefined;
+}
+
 export function CookieConsentBanner() {
-  const [choice, setChoice] = useState<CookieConsentValue | null | undefined>(undefined);
+  const choice = useSyncExternalStore(
+    subscribe,
+    getClientSnapshot,
+    getServerSnapshot,
+  );
   const bannerRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    setChoice(getCookieConsent());
-    function onChange(event: Event) {
-      const detail = (event as CustomEvent<{ value: CookieConsentValue }>).detail;
-      setChoice(detail?.value ?? getCookieConsent());
-    }
-    window.addEventListener(COOKIE_CONSENT_CHANGED_EVENT, onChange);
-    return () => window.removeEventListener(COOKIE_CONSENT_CHANGED_EVENT, onChange);
-  }, []);
-
   const visible = choice === null;
 
   useEffect(() => {
@@ -60,11 +71,11 @@ export function CookieConsentBanner() {
     >
       <div className="mx-auto flex max-w-6xl flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div className="min-w-0 max-w-2xl">
-          <p className="text-sm font-semibold text-foreground">Cookies & analytics</p>
+          <p className="text-sm font-semibold text-foreground">Cookie settings</p>
           <p className="mt-1 text-sm leading-relaxed text-muted">
-            We use essential cookies to run the site (for example admin sign-in). With your
-            permission, we also use Google Analytics to understand how people use Naija Party
-            Vendors.{" "}
+            We use essential cookies to keep this site secure and working properly. With your
+            consent, we may also use optional cookies to understand how visitors use the directory
+            and improve the experience.{" "}
             <Link href="/privacy" className="text-primary underline underline-offset-2">
               Privacy policy
             </Link>
@@ -76,14 +87,14 @@ export function CookieConsentBanner() {
             className="inline-flex h-11 items-center justify-center rounded-full border border-border bg-white px-5 text-sm font-semibold text-foreground transition hover:bg-[#faf8f2]"
             onClick={() => setCookieConsent("rejected")}
           >
-            Reject analytics
+            Reject optional cookies
           </button>
           <button
             type="button"
             className="inline-flex h-11 items-center justify-center rounded-full bg-primary px-5 text-sm font-semibold text-primary-foreground transition hover:bg-primary/90"
             onClick={() => setCookieConsent("accepted")}
           >
-            Accept analytics
+            Accept cookies
           </button>
         </div>
       </div>

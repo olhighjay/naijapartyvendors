@@ -14,7 +14,7 @@ import { getClientIp } from "@/utils/request";
 import { resendVerificationFromToken } from "@/services/verification";
 
 export type ResendVerifyData = {
-  channel?: "EMAIL" | "WHATSAPP";
+  channel?: "EMAIL";
   alreadyVerified?: boolean;
   bothVerified?: boolean;
   businessName?: string;

@@ -167,14 +167,12 @@ export function RegisterForm({
         </h1>
         <p className="mt-3 text-muted">
           We sent a verification link to your email. It expires in 24 hours.
-          After you confirm your email, we will automatically send a WhatsApp
-          verification link. Once both are confirmed, your business will be
-          under review.
+          Once you confirm your email, your business will be under review.
         </p>
         <p className="mt-5 text-sm text-foreground/90">
           Email link:{" "}
           {state.data?.emailVerifySent
-            ? "sent — check your inbox"
+            ? ""
             : "could not be sent automatically"}
         </p>
         {state.data?.verifyErrors?.length ? (

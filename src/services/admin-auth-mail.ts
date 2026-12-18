@@ -8,14 +8,12 @@ import {
   adminPasswordChangeCancelUrl,
   adminPasswordResetUrl,
 } from "@/utils/app-url";
-
-function escapeHtml(value: string) {
-  return value
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;");
-}
+import {
+  emailParagraph,
+  emailQuote,
+  escapeHtml,
+  renderTransactionalEmail,
+} from "@/utils/email-template";
 
 export async function sendAdminInviteEmail(opts: {
   to: string;
@@ -39,17 +37,20 @@ export async function sendAdminInviteEmail(opts: {
     ``,
     `If you were not expecting this invite, you can ignore this email.`,
   ].join("\n");
-  const noteHtml = note
-    ? `<p><strong>Note from the inviter:</strong><br>${escapeHtml(note).replace(/\n/g, "<br>")}</p>`
-    : "";
-  const html = `
-    <p>Hello ${escapeHtml(opts.name)},</p>
-    <p>You have been invited to join <strong>${escapeHtml(site)}</strong> as an internal user.</p>
-    ${noteHtml}
-    <p><a href="${link}">Activate your account and set a password</a></p>
-    <p>This link expires in 72 hours.</p>
-    <p>If you were not expecting this invite, you can ignore this email.</p>
-  `;
+  const noteHtml = note ? emailQuote(note, "Note from the inviter") : "";
+  const html = renderTransactionalEmail({
+    siteName: site,
+    heading: "Activate your account",
+    bodyHtml: [
+      emailParagraph(`Hello ${escapeHtml(opts.name)},`),
+      emailParagraph(
+        `You have been invited to join <strong>${escapeHtml(site)}</strong> as an internal user.`,
+      ),
+      noteHtml,
+    ].join(""),
+    cta: { href: link, label: "Activate account" },
+    note: "This link expires in 72 hours. If you were not expecting this invite, you can ignore this email.",
+  });
   return sendEmail({ to: opts.to, subject, text, html });
 }
 
@@ -71,12 +72,18 @@ export async function sendAdminPasswordResetEmail(opts: {
     ``,
     `If you did not request this, you can ignore this email.`,
   ].join("\n");
-  const html = `
-    <p>Hello ${escapeHtml(opts.name)},</p>
-    <p>We received a request to reset your password for <strong>${escapeHtml(site)}</strong>.</p>
-    <p><a href="${link}">Choose a new password</a></p>
-    <p>This link expires in 72 hours. If you did not request this, you can ignore this email.</p>
-  `;
+  const html = renderTransactionalEmail({
+    siteName: site,
+    heading: "Reset your password",
+    bodyHtml: [
+      emailParagraph(`Hello ${escapeHtml(opts.name)},`),
+      emailParagraph(
+        `We received a request to reset your password for <strong>${escapeHtml(site)}</strong>.`,
+      ),
+    ].join(""),
+    cta: { href: link, label: "Choose a new password" },
+    note: "This link expires in 72 hours. If you did not request this, you can ignore this email.",
+  });
   return sendEmail({ to: opts.to, subject, text, html });
 }
 
@@ -97,11 +104,18 @@ export async function sendAdminPasswordChangedEmail(opts: {
     `If you did not make this change, open this link within 72 hours to restore your previous password:`,
     link,
   ].join("\n");
-  const html = `
-    <p>Hello ${escapeHtml(opts.name)},</p>
-    <p>Your password for <strong>${escapeHtml(site)}</strong> was just changed.</p>
-    <p>If this was you, no action is needed.</p>
-    <p>If you did <strong>not</strong> make this change, <a href="${link}">restore your previous password</a> (link expires in 72 hours).</p>
-  `;
+  const html = renderTransactionalEmail({
+    siteName: site,
+    heading: "Password changed",
+    bodyHtml: [
+      emailParagraph(`Hello ${escapeHtml(opts.name)},`),
+      emailParagraph(
+        `Your password for <strong>${escapeHtml(site)}</strong> was just changed.`,
+      ),
+      emailParagraph("If this was you, no action is needed."),
+    ].join(""),
+    cta: { href: link, label: "Restore previous password" },
+    note: "Only use this if you did not make the change. The link expires in 72 hours.",
+  });
   return sendEmail({ to: opts.to, subject, text, html });
 }

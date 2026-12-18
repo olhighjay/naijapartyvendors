@@ -8,6 +8,7 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import { logoutFormAction } from "@/app/actions/form-wrappers";
 import { AdminAvatar } from "@/components/admin/AdminAvatar";
 import type { AuthAdmin } from "@/types/auth";
+import { canSeeNavHref } from "@/utils/admin-permissions";
 
 const menuItemClass =
   "flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-foreground hover:bg-[#faf8f2]";
@@ -16,7 +17,8 @@ export function AdminAccountMenu({ admin }: { admin: AuthAdmin }) {
   const [open, setOpen] = useState(false);
   const [pending, startTransition] = useTransition();
   const rootRef = useRef<HTMLDivElement | null>(null);
-  const isSuper = admin.role === "SUPER_ADMIN";
+  const canSettings = canSeeNavHref(admin.role, "/admin/settings");
+  const canSupport = canSeeNavHref(admin.role, "/admin/support");
 
   useEffect(() => {
     if (!open) return;
@@ -76,7 +78,7 @@ export function AdminAccountMenu({ admin }: { admin: AuthAdmin }) {
             <p className="truncate text-xs text-muted">{admin.email}</p>
           </div>
 
-          {isSuper ? (
+          {canSettings ? (
             <Link
               href="/admin/settings"
               role="menuitem"
@@ -96,14 +98,16 @@ export function AdminAccountMenu({ admin }: { admin: AuthAdmin }) {
             Profile
           </Link>
 
-          <Link
-            href="/admin/support"
-            role="menuitem"
-            className={menuItemClass}
-            onClick={() => setOpen(false)}
-          >
-            Support
-          </Link>
+          {canSupport ? (
+            <Link
+              href="/admin/support"
+              role="menuitem"
+              className={menuItemClass}
+              onClick={() => setOpen(false)}
+            >
+              Support
+            </Link>
+          ) : null}
 
           <div className="my-1 border-t border-border/70" />
 

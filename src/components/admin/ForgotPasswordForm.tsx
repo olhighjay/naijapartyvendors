@@ -41,7 +41,7 @@ export function ForgotPasswordForm() {
 
   if (sent) {
     return (
-      <div className="space-y-4">
+      <div className="mt-8 space-y-4">
         <p className="text-sm text-foreground/80">
           If an active account exists for that email, we sent a link to reset the
           password. Check your inbox (and spam folder).
@@ -57,27 +57,32 @@ export function ForgotPasswordForm() {
   }
 
   return (
-    <form className="space-y-4" onSubmit={onSubmit}>
-      <div>
-        <Label htmlFor="forgot-email">Email</Label>
-        <Input
-          id="forgot-email"
-          name="email"
-          type="email"
-          required
-          autoComplete="username"
-          disabled={pending}
-        />
-      </div>
-      {error ? <FieldError message={error} /> : null}
-      <Button type="submit" disabled={pending} className="w-full">
-        {pending ? "Sending…" : "Send reset link"}
-      </Button>
-      <p className="text-center text-sm text-muted">
-        <Link href="/admin/login" className="font-semibold text-primary hover:underline">
-          Back to sign in
-        </Link>
+    <>
+      <p className="mt-2 text-sm text-muted">
+        Enter your admin email and we’ll send a link to set a new password.
       </p>
-    </form>
+      <form className="mt-8 space-y-4" onSubmit={onSubmit}>
+        <div>
+          <Label htmlFor="forgot-email">Email</Label>
+          <Input
+            id="forgot-email"
+            name="email"
+            type="email"
+            required
+            autoComplete="username"
+            disabled={pending}
+          />
+        </div>
+        {error ? <FieldError message={error} /> : null}
+        <Button type="submit" disabled={pending} className="w-full">
+          {pending ? "Sending…" : "Send reset link"}
+        </Button>
+        <p className="text-center text-sm text-muted">
+          <Link href="/admin/login" className="font-semibold text-primary hover:underline">
+            Back to sign in
+          </Link>
+        </p>
+      </form>
+    </>
   );
 }

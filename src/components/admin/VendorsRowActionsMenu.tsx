@@ -5,15 +5,18 @@
 "use client";
 
 import Link from "next/link";
-import { useRef, type Ref } from "react";
+import { useRef, type RefCallback } from "react";
 import { PortalMenu } from "@/components/ui/PortalMenu";
 import type { VendorRow } from "@/types/vendor-row";
 import { getVendorModerationCapabilities } from "@/utils/vendor-moderation-capabilities";
 
 type VendorsRowActionsMenuProps = {
   vendor: VendorRow;
+  /** When false, only “View” is shown. */
+  canWrite?: boolean;
   open: boolean;
-  menuRef?: Ref<HTMLDivElement>;
+  /** Callback ref for outside-click handling in the parent table. */
+  menuRef?: RefCallback<HTMLDivElement>;
   onToggle: () => void;
   onClose: () => void;
   onApprove: () => void;
@@ -29,6 +32,7 @@ const menuItemClass =
 
 export function VendorsRowActionsMenu({
   vendor,
+  canWrite = true,
   open,
   menuRef,
   onToggle,
@@ -41,15 +45,20 @@ export function VendorsRowActionsMenu({
   onResendVerification,
 }: VendorsRowActionsMenuProps) {
   const anchorRef = useRef<HTMLButtonElement | null>(null);
-  const capabilities = getVendorModerationCapabilities(vendor);
-
-  function setRootRef(node: HTMLDivElement | null) {
-    if (typeof menuRef === "function") menuRef(node);
-    else if (menuRef) (menuRef as { current: HTMLDivElement | null }).current = node;
-  }
+  const capabilities = canWrite
+    ? getVendorModerationCapabilities(vendor)
+    : {
+        canEdit: false,
+        canApprove: false,
+        canReject: false,
+        canSuspend: false,
+        canRestore: false,
+        canReopen: false,
+        canResendEmail: false,
+      };
 
   return (
-    <div ref={setRootRef} className="relative">
+    <div ref={menuRef} className="relative">
       <button
         ref={anchorRef}
         type="button"
@@ -86,7 +95,7 @@ export function VendorsRowActionsMenu({
           </Link>
         ) : null}
 
-        {capabilities.canResendEmail || capabilities.canResendWhatsapp ? (
+        {capabilities.canResendEmail ? (
           <button
             type="button"
             role="menuitem"
@@ -96,9 +105,7 @@ export function VendorsRowActionsMenu({
               onResendVerification();
             }}
           >
-            {capabilities.canResendEmail
-              ? "Resend email link"
-              : "Resend WhatsApp link"}
+            Resend email link
           </button>
         ) : null}
 

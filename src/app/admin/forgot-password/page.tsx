@@ -15,12 +15,7 @@ export default async function AdminForgotPasswordPage() {
       <div className="w-full max-w-md rounded-2xl border border-border bg-surface p-8 shadow-sm">
         <BrandMark siteName={settings.siteName} href="/" />
         <h1 className="mt-6 font-display text-3xl font-semibold">Forgot password</h1>
-        <p className="mt-2 text-sm text-muted">
-          Enter your admin email and we’ll send a link to set a new password.
-        </p>
-        <div className="mt-8">
-          <ForgotPasswordForm />
-        </div>
+        <ForgotPasswordForm />
       </div>
     </div>
   );

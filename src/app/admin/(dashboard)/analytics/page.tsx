@@ -5,7 +5,7 @@ import Link from "next/link";
 import { AnalyticsBarChart } from "@/components/admin/AnalyticsBarChart";
 import { AnalyticsMetricCard } from "@/components/admin/AnalyticsMetricCard";
 import { EmptyState } from "@/components/ui/EmptyState";
-import { requireAdmin } from "@/lib/auth";
+import { requirePermission } from "@/lib/auth";
 import { getAnalyticsDashboard } from "@/services/analytics-dashboard";
 
 function shortDate(isoDate: string) {
@@ -15,7 +15,7 @@ function shortDate(isoDate: string) {
 }
 
 export default async function AdminAnalyticsPage() {
-  await requireAdmin();
+  await requirePermission("analytics.view");
   const data = await getAnalyticsDashboard(28);
   const { ga, vendors, ratings } = data;
 

@@ -5,8 +5,9 @@
 import { Suspense } from "react";
 import { CategoriesTable } from "@/components/admin/CategoriesTable";
 import { CategoriesToolbar } from "@/components/admin/CategoriesToolbar";
-import { requireAdmin } from "@/lib/auth";
+import { requirePermission } from "@/lib/auth";
 import { listAdminCategories } from "@/services/categories";
+import { hasPermission } from "@/utils/admin-permissions";
 
 type PageProps = {
   searchParams: Promise<{
@@ -21,7 +22,8 @@ async function CategoriesContent({
 }: {
   searchParams: PageProps["searchParams"];
 }) {
-  await requireAdmin();
+  const admin = await requirePermission("categories.manage");
+  const canExport = hasPermission(admin.role, "data.export");
   const params = await searchParams;
   const page = Math.max(1, Number(params.page) || 1);
   const pageSize = 10;
@@ -64,7 +66,11 @@ async function CategoriesContent({
 
       <h3 className="mt-8 text-lg font-semibold text-foreground">All Categories</h3>
 
-      <CategoriesToolbar params={params} categoriesForExport={exportRows} />
+      <CategoriesToolbar
+        params={params}
+        categoriesForExport={exportRows}
+        canExport={canExport}
+      />
 
       <div className="mt-4">
         <CategoriesTable

@@ -14,6 +14,10 @@ import NextAuth from "next-auth";
 import Credentials from "next-auth/providers/credentials";
 import { verifyPassword } from "@/services/admins";
 import type { AdminRole } from "@/types/auth";
+import {
+  ADMIN_IDLE_TIMEOUT_MS,
+  ADMIN_SESSION_UPDATE_AGE_SEC,
+} from "@/utils/constants";
 
 export const { handlers, auth, signIn, signOut } = NextAuth({
   providers: [
@@ -58,8 +62,10 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
   session: {
     // JWT strategy: session lives in an encrypted cookie (no Session table in Postgres)
     strategy: "jwt",
-    // Cookie/session lasts 12 hours (seconds)
-    maxAge: 60 * 60 * 12,
+    // Sliding window: idle longer than this without a session refresh → signed out
+    maxAge: ADMIN_IDLE_TIMEOUT_MS / 1000,
+    // Refresh the expiry at most once per minute while the admin is active
+    updateAge: ADMIN_SESSION_UPDATE_AGE_SEC,
   },
 
   pages: {

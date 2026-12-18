@@ -3,8 +3,9 @@ import { VendorsGrid } from "@/components/admin/VendorsGrid";
 import { VendorsTable } from "@/components/admin/VendorsTable";
 import { VendorsToolbar } from "@/components/admin/VendorsToolbar";
 import { truncate } from "@/utils/format";
-import { requireAdmin } from "@/lib/auth";
+import { requirePermission } from "@/lib/auth";
 import { parsePageSize } from "@/utils/pagination";
+import { hasPermission } from "@/utils/admin-permissions";
 import { vendorProcessPresentation } from "@/utils/vendor-status";
 import { parseVendorsViewMode } from "@/utils/vendors-view";
 import { listAllCategories } from "@/services/categories";
@@ -39,7 +40,9 @@ async function VendorsContent({
 }: {
   searchParams: PageProps["searchParams"];
 }) {
-  await requireAdmin();
+  const admin = await requirePermission("vendors.read");
+  const canWrite = hasPermission(admin.role, "vendors.write");
+  const canExport = hasPermission(admin.role, "data.export");
   const params = await searchParams;
   const page = Math.max(1, Number(params.page) || 1);
   const pageSize = parsePageSize(params.pageSize);
@@ -89,7 +92,9 @@ async function VendorsContent({
           Vendors
         </h2>
         <p className="mt-1 text-muted">
-          Review, approve, and manage vendor listings.
+          {canWrite
+            ? "Review, approve, and manage vendor listings."
+            : "Browse vendor listings (read-only)."}
         </p>
       </div>
 
@@ -103,6 +108,7 @@ async function VendorsContent({
         params={params}
         view={view}
         vendorsForExport={exportRows}
+        canExport={canExport}
       />
 
       <div className="mt-4">
@@ -119,6 +125,7 @@ async function VendorsContent({
             page={vendorsResult.page}
             pageSize={vendorsResult.pageSize}
             total={vendorsResult.total}
+            canWrite={canWrite}
           />
         )}
       </div>

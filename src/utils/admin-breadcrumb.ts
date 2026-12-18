@@ -2,7 +2,9 @@
  * Map the current admin pathname to page title + breadcrumb trail.
  * Keeps header copy in one place so AdminPageHeader stays presentational.
  */
+import type { AdminRole } from "@/types/auth";
 import type { AdminBreadcrumbItem, AdminPageHeaderMeta } from "@/types/admin-breadcrumb";
+import { hasPermission } from "@/utils/admin-permissions";
 
 function trail(...items: AdminBreadcrumbItem[]): AdminBreadcrumbItem[] {
   return items;
@@ -10,12 +12,16 @@ function trail(...items: AdminBreadcrumbItem[]): AdminBreadcrumbItem[] {
 
 /**
  * @param pathname - Next.js pathname (e.g. `/admin/vendors/abc`)
- * @param isSuperAdmin - Whether the signed-in admin is a Super Admin (affects Users title)
+ * @param role - Signed-in admin role (controls Add CTAs)
  */
 export function resolveAdminPageHeader(
   pathname: string,
-  isSuperAdmin: boolean,
+  role: AdminRole,
 ): AdminPageHeaderMeta {
+  const canWriteVendors = hasPermission(role, "vendors.write");
+  const canManageCategories = hasPermission(role, "categories.manage");
+  const canManageInternalUsers = hasPermission(role, "internal_users.manage");
+
   if (pathname === "/admin") {
     return {
       title: "Dashboard",
@@ -61,8 +67,9 @@ export function resolveAdminPageHeader(
     return {
       title: "Vendors",
       breadcrumbs: trail({ label: "Vendors" }),
-      addHref: "/admin/vendors/new",
-      addLabel: "+ Add New",
+      ...(canWriteVendors
+        ? { addHref: "/admin/vendors/new", addLabel: "+ Add New" }
+        : {}),
     };
   }
 
@@ -80,8 +87,9 @@ export function resolveAdminPageHeader(
     return {
       title: "Categories",
       breadcrumbs: trail({ label: "Categories" }),
-      addHref: "/admin/categories/new",
-      addLabel: "+ Add New",
+      ...(canManageCategories
+        ? { addHref: "/admin/categories/new", addLabel: "+ Add New" }
+        : {}),
     };
   }
 
@@ -124,18 +132,26 @@ export function resolveAdminPageHeader(
     return {
       title: "Internal Users",
       breadcrumbs: trail({ label: "Internal Users" }),
-      addAction: "invite-internal-user",
-      addLabel: "+ Add New",
+      ...(canManageInternalUsers
+        ? { addAction: "invite-internal-user" as const, addLabel: "+ Add New" }
+        : {}),
     };
   }
 
   if (pathname.startsWith("/admin/users")) {
     // Legacy path — header still needs a label while redirect runs
     return {
-      title: isSuperAdmin ? "Internal Users" : "Profile",
+      title: canManageInternalUsers ? "Internal Users" : "Profile",
       breadcrumbs: trail({
-        label: isSuperAdmin ? "Internal Users" : "Profile",
+        label: canManageInternalUsers ? "Internal Users" : "Profile",
       }),
+    };
+  }
+
+  if (pathname.startsWith("/admin/support")) {
+    return {
+      title: "Support",
+      breadcrumbs: trail({ label: "Support" }),
     };
   }
 

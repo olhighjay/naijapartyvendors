@@ -117,7 +117,7 @@ export function CategoriesTable({
   return (
     <div>
       <div className="overflow-x-auto rounded-xl ring-1 ring-border">
-        <table className="min-w-[640px] border-collapse text-left text-[14px]">
+        <table className="w-full min-w-[640px] border-collapse text-left text-[14px]">
           <thead className="bg-[#F9FAFB] text-[10px] font-semibold uppercase tracking-[0.08em] text-[#8b8499]">
             <tr>
               <th className="px-3 py-2.5">S/N</th>
