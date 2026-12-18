@@ -105,6 +105,21 @@ model AdminUser {
   closedTickets   SupportTicket[] @relation("SupportTicketClosedBy")
   supportMessages SupportMessage[] @relation("SupportMessageAdmin")
   auditLogs       AuditLog[] @relation("AuditLogActorAdmin")
+  notificationReads AdminNotificationRead[]
+}
+
+/** Per-admin read receipt for a derived attention item (vendor, support, rating). */
+model AdminNotificationRead {
+  id      String   @id @default(cuid())
+  adminId String
+  /** Stable key, e.g. vendor.pending_review:{id}:{updatedAtMs} */
+  key     String
+  readAt  DateTime @default(now())
+
+  admin AdminUser @relation(fields: [adminId], references: [id], onDelete: Cascade)
+
+  @@unique([adminId, key])
+  @@index([adminId, readAt])
 }
 
 /** One-time tokens for invite activation, forgot-password, and password-change cancel. */

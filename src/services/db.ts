@@ -19,7 +19,7 @@ import { PrismaClient } from "@/generated/prisma/client";
  * Bump when an existing model's fields change (not only when models are added).
  * HMR otherwise keeps a PrismaClient whose embedded schema still selects dropped columns.
  */
-const PRISMA_CLIENT_REVISION = 7;
+const PRISMA_CLIENT_REVISION = 8;
 
 /** Dev-only cache on the Node global object */
 const globalForPrisma = globalThis as unknown as {
@@ -55,7 +55,8 @@ function clientHasCurrentModels(client: PrismaClient) {
     client.supportTicket &&
       client.supportMessage &&
       client.auditLog &&
-      client.vendorVideo,
+      client.vendorVideo &&
+      client.adminNotificationRead,
   );
 }
 

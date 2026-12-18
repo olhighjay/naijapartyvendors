@@ -4,6 +4,8 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
 import { logoutFormAction } from "@/app/actions/form-wrappers";
+import { useAdminAttention } from "@/components/admin/admin-attention";
+import { AdminNavBadge } from "@/components/admin/AdminNavBadge";
 import { useAdminNav } from "@/components/admin/admin-nav";
 import { AdminAvatar } from "@/components/admin/AdminAvatar";
 import type { AuthAdmin } from "@/types/auth";
@@ -138,7 +140,15 @@ function isActive(pathname: string, item: NavItem) {
 export function AdminSidebar({ admin }: { admin: AuthAdmin }) {
   const pathname = usePathname();
   const { open, setOpen } = useAdminNav();
+  const attention = useAdminAttention();
   const [collapsed, setCollapsed] = useState(false);
+
+  function badgeCount(href: string) {
+    if (href === "/admin/vendors") return attention.vendorsPendingReview;
+    if (href === "/admin/support") return attention.supportAwaiting;
+    if (href === "/admin/ratings") return attention.ratingsUnread;
+    return 0;
+  }
   const primary = primaryLinks.filter((link) => canSeeNavHref(admin.role, link.href));
   const secondary = secondaryLinks.filter((link) => canSeeNavHref(admin.role, link.href));
 
@@ -210,10 +220,17 @@ export function AdminSidebar({ admin }: { admin: AuthAdmin }) {
       <nav className={`mt-6 flex flex-1 flex-col gap-1.5 px-4 ${collapsed ? "lg:px-3" : ""}`}>
         {primary.map((link) => {
           const active = isActive(pathname, link);
+          const count = badgeCount(link.href);
           return (
             <Link
               key={link.href}
-              href={link.href}
+              href={
+                count > 0 && link.href === "/admin/vendors"
+                  ? "/admin/vendors?status=pending_review"
+                  : count > 0 && link.href === "/admin/support"
+                    ? "/admin/support?status=AWAITING_SUPPORT"
+                    : link.href
+              }
               title={collapsed ? link.label : undefined}
               className={`relative flex items-center gap-3 rounded-xl px-3 py-3 transition ${
                 collapsed ? "lg:justify-center lg:px-2" : ""
@@ -227,7 +244,15 @@ export function AdminSidebar({ admin }: { admin: AuthAdmin }) {
                 <span className="absolute inset-y-2 left-0 w-[3px] rounded-r-full bg-primary" aria-hidden />
               ) : null}
               <NavIcon name={link.icon} />
-              <span className={`text-sm ${collapsed ? "lg:hidden" : ""}`}>{link.label}</span>
+              <span className={`min-w-0 truncate text-sm ${collapsed ? "lg:hidden" : ""}`}>{link.label}</span>
+              <span className={`ml-auto shrink-0 ${collapsed ? "lg:hidden" : ""}`}>
+                <AdminNavBadge count={count} />
+              </span>
+              {collapsed ? (
+                <span className="hidden lg:inline">
+                  <AdminNavBadge count={count} collapsed />
+                </span>
+              ) : null}
             </Link>
           );
         })}

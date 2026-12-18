@@ -9,6 +9,7 @@ import { usePathname } from "next/navigation";
 import { useAdminNav } from "@/components/admin/admin-nav";
 import { AdminAccountMenu } from "@/components/admin/AdminAccountMenu";
 import { AdminBreadcrumb } from "@/components/admin/AdminBreadcrumb";
+import { AdminNotificationsBell } from "@/components/admin/AdminNotificationsBell";
 import type { AuthAdmin } from "@/types/auth";
 import { resolveAdminPageHeader } from "@/utils/admin-breadcrumb";
 import { useInviteInternalUserDialogStore } from "@/stores/invite-internal-user-dialog-store";
@@ -60,16 +61,7 @@ export function AdminPageHeader({ admin }: { admin: AuthAdmin }) {
             {label}
           </button>
         ) : null}
-        <button
-          type="button"
-          className="flex h-10 w-10 items-center justify-center rounded-lg text-[#7a748c] transition hover:bg-[#f5f2ea]"
-          aria-label="Notifications"
-        >
-          <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8">
-            <path d="M6 9a6 6 0 1 1 12 0c0 7 3 7 3 7H3s3 0 3-7" strokeLinecap="round" strokeLinejoin="round" />
-            <path d="M10 19a2 2 0 0 0 4 0" strokeLinecap="round" />
-          </svg>
-        </button>
+        <AdminNotificationsBell />
         <AdminAccountMenu admin={admin} />
       </div>
     </header>

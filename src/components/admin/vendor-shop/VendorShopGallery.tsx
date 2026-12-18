@@ -21,9 +21,32 @@ export function VendorShopGallery({
   return (
     <aside
       aria-label="Service gallery"
-      className="mx-auto w-full max-w-[280px] lg:sticky lg:top-4 lg:mx-0 lg:max-w-[240px] xl:max-w-[260px]"
+      className={`w-full lg:sticky lg:top-4 lg:max-w-[240px] xl:max-w-[260px] ${
+        images.length === 0 ? "hidden lg:block" : ""
+      }`}
     >
-      <div className="columns-2 gap-2 space-y-2">
+      {/* Mobile / tablet: horizontal strip so photos sit in a row, not a tall stack. */}
+      <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 lg:hidden">
+        {images.map((image, index) => (
+          <button
+            key={image.id}
+            type="button"
+            onClick={() => onOpenImage?.(index)}
+            className="relative h-28 w-28 shrink-0 cursor-zoom-in overflow-hidden rounded-xl text-left shadow-sm ring-1 ring-black/5 transition hover:ring-primary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary sm:h-32 sm:w-32"
+            aria-label={`View ${businessName} photo ${index + 1}`}
+          >
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={image.storagePath}
+              alt={image.altText || `${businessName} photo ${index + 1}`}
+              className="h-full w-full object-cover"
+            />
+          </button>
+        ))}
+      </div>
+
+      {/* Desktop: 2-column masonry beside the listing. */}
+      <div className="hidden columns-2 gap-2 space-y-2 lg:block">
         {images.map((image, index) => (
           <button
             key={image.id}

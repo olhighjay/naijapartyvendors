@@ -295,13 +295,6 @@ export default async function AdminAnalyticsPage() {
           ) : null}
         </section>
       ) : null}
-
-      {data.measurementId || data.propertyId ? (
-        <p className="mt-8 text-xs text-muted">
-          Measurement ID: {data.measurementId || "—"} · Property ID:{" "}
-          {data.propertyId || "—"}
-        </p>
-      ) : null}
     </main>
   );
 }
