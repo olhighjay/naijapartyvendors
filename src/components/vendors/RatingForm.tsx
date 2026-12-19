@@ -24,7 +24,7 @@ export function RatingForm({
   onSubmitted?: () => void;
 }) {
   const router = useRouter();
-  const [score, setScore] = useState(5);
+  const [score, setScore] = useState(0);
   const [comment, setComment] = useState("");
   const [error, setError] = useState<string>();
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>();
@@ -51,6 +51,11 @@ export function RatingForm({
     event.preventDefault();
     setError(undefined);
     setFieldErrors(undefined);
+
+    if (score < 1) {
+      setFieldErrors({ score: "Select a rating first." });
+      return;
+    }
 
     startTransition(async () => {
       let idToken: string;
@@ -92,13 +97,17 @@ export function RatingForm({
           : "space-y-4 rounded-2xl bg-surface p-5 ring-1 ring-border"
       }
     >
-      <p className="text-sm text-muted">
-        You’ll sign in with Google when you submit. We use your Google name on
-        the review — we never ask you to type your name or email.
-      </p>
       <div>
         <Label>Your rating</Label>
-        <StarRating value={score} onChange={setScore} />
+        <StarRating
+          value={score}
+          onChange={(next) => {
+            setScore(next);
+            setFieldErrors((current) =>
+              current?.score ? { ...current, score: "" } : current,
+            );
+          }}
+        />
         <FieldError message={fieldErrors?.score} />
       </div>
       <div>

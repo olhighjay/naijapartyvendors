@@ -91,6 +91,32 @@ export function isNigerianState(value: string): value is NigerianState {
   return (NIGERIAN_STATES as readonly string[]).includes(value);
 }
 
+const STATE_ALIASES: Record<string, NigerianState> = {
+  abuja: "FCT",
+  fct: "FCT",
+  "fct abuja": "FCT",
+  "abuja fct": "FCT",
+  "federal capital territory": "FCT",
+  kastina: "Katsina",
+};
+
+/** Map a free-text place name onto a canonical Nigerian state. */
+export function canonicalNigerianState(value: string): NigerianState | null {
+  const cleaned = value
+    .replace(/\bstate\b/gi, "")
+    .replace(/,/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (!cleaned) return null;
+  if (isNigerianState(cleaned)) return cleaned;
+  const alias = STATE_ALIASES[cleaned.toLowerCase()];
+  if (alias) return alias;
+  return (
+    NIGERIAN_STATES.find((state) => state.toLowerCase() === cleaned.toLowerCase()) ??
+    null
+  );
+}
+
 /** LGAs for a canonical state name, sorted alphabetically. */
 export function getLgasForState(state: string): string[] {
   if (!isNigerianState(state)) return [];

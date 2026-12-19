@@ -1,5 +1,5 @@
 /**
- * Header avatar dropdown: Settings, Profile, Support, Logout.
+ * Header avatar dropdown: Settings, Profile, Support, Visit website (mobile), Logout.
  */
 "use client";
 
@@ -108,6 +108,17 @@ export function AdminAccountMenu({ admin }: { admin: AuthAdmin }) {
               Support
             </Link>
           ) : null}
+
+          <Link
+            href="/"
+            target="_blank"
+            rel="noopener noreferrer"
+            role="menuitem"
+            className={`${menuItemClass} sm:hidden`}
+            onClick={() => setOpen(false)}
+          >
+            Visit website
+          </Link>
 
           <div className="my-1 border-t border-border/70" />
 

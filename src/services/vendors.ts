@@ -9,8 +9,13 @@ import { MAX_VENDOR_IMAGES, MAX_VENDOR_VIDEOS } from "@/utils/media";
 import { haversineKm, parseLatLng } from "@/utils/geo";
 import { isNigerianState, isValidLga } from "@/utils/nigeria";
 import { resolveVendorCoordinates } from "@/utils/nigeria-centroids";
+import { resolveNigerianStateFromCoordinates } from "@/services/geo-state";
 import { normalizePhone } from "@/utils/phone";
-import type { VendorSearchParams } from "@/utils/search";
+import {
+  normalizePriceBounds,
+  type PriceRangeBounds,
+  type VendorSearchParams,
+} from "@/utils/search";
 import { ensureUniqueSlug, slugify } from "@/utils/slug";
 import type { VendorProcessStatus } from "@/utils/vendor-status";
 
@@ -152,7 +157,16 @@ export type PublicVendorSearchNear = { lat: number; lng: number };
 export async function searchPublicVendors(
   params: PublicVendorSearch & { near?: PublicVendorSearchNear } = {},
 ): Promise<Paginated<PublicVendorCard>> {
-  const { keyword, categorySlug, state, city, sort = "newest", near } = params;
+  const {
+    keyword,
+    categorySlug,
+    state,
+    city,
+    sort = "newest",
+    near,
+    minPrice,
+    maxPrice,
+  } = params;
   const page = clampPage(params.page);
   const pageSize = clampPageSize(params.pageSize, 12);
   const nearMode = Boolean(near && Number.isFinite(near.lat) && Number.isFinite(near.lng));
@@ -178,8 +192,30 @@ export async function searchPublicVendors(
         ],
       });
     }
-  } else {
+  } else if (near) {
+    const userState = await resolveNigerianStateFromCoordinates(near.lat, near.lng);
+    if (!userState) {
+      return {
+        items: [],
+        total: 0,
+        page,
+        pageSize,
+        totalPages: 1,
+      };
+    }
+    and.push({ state: { equals: userState, mode: "insensitive" } });
     and.push({ latitude: { not: null }, longitude: { not: null } });
+  }
+
+  const priceFilter: { gte?: number; lte?: number } = {};
+  if (typeof minPrice === "number" && Number.isFinite(minPrice)) {
+    priceFilter.gte = Math.round(minPrice);
+  }
+  if (typeof maxPrice === "number" && Number.isFinite(maxPrice)) {
+    priceFilter.lte = Math.round(maxPrice);
+  }
+  if (priceFilter.gte != null || priceFilter.lte != null) {
+    and.push({ minPrice: priceFilter });
   }
 
   const where: Prisma.VendorWhereInput = {
@@ -264,6 +300,20 @@ export async function getPublicVendorBySlug(
     where: { slug, status: "APPROVED" },
     select: publicDetailSelect,
   });
+}
+
+/** Lowest/highest starting prices among approved public vendors. */
+export async function getPublicMinPriceBounds(): Promise<PriceRangeBounds> {
+  const result = await prisma.vendor.aggregate({
+    where: {
+      status: "APPROVED",
+      minPrice: { not: null },
+      category: { isActive: true },
+    },
+    _min: { minPrice: true },
+    _max: { minPrice: true },
+  });
+  return normalizePriceBounds(result._min.minPrice, result._max.minPrice);
 }
 
 /** Slugs + timestamps for the public sitemap. */

@@ -8,9 +8,11 @@ import {
   useMemo,
   useState,
 } from "react";
+import { usePathname } from "next/navigation";
 import {
   markAdminNotificationsReadAction,
   markAllAdminNotificationsReadAction,
+  markRatingsPageSeenAction,
 } from "@/app/actions/notifications";
 import type { AdminAttention } from "@/types/admin-attention";
 
@@ -39,6 +41,7 @@ export function AdminAttentionProvider({
   initial: AdminAttention;
   children: React.ReactNode;
 }) {
+  const pathname = usePathname();
   const [attention, setAttention] = useState(initial);
   const [seenInitial, setSeenInitial] = useState(initial);
   if (initial !== seenInitial) {
@@ -70,6 +73,13 @@ export function AdminAttentionProvider({
       window.removeEventListener("focus", onFocus);
     };
   }, [refresh]);
+
+  useEffect(() => {
+    if (pathname !== "/admin/ratings") return;
+    void markRatingsPageSeenAction()
+      .then(setAttention)
+      .catch(() => undefined);
+  }, [pathname]);
 
   const markRead = useCallback(async (keys: string[]) => {
     setAttention((current) => {

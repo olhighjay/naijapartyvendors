@@ -146,7 +146,9 @@ export function AdminSidebar({ admin }: { admin: AuthAdmin }) {
   function badgeCount(href: string) {
     if (href === "/admin/vendors") return attention.vendorsPendingReview;
     if (href === "/admin/support") return attention.supportAwaiting;
-    if (href === "/admin/ratings") return attention.ratingsUnread;
+    if (href === "/admin/ratings") {
+      return pathname === "/admin/ratings" ? 0 : attention.ratingsUnread;
+    }
     return 0;
   }
   const primary = primaryLinks.filter((link) => canSeeNavHref(admin.role, link.href));

@@ -11,6 +11,8 @@ import { AuditActions } from "@/utils/audit-actions";
 
 const LIST_LIMIT = 20;
 const EVENT_WINDOW_MS = 14 * 24 * 60 * 60 * 1000;
+/** Per-admin receipt: ratings page was opened, so the sidebar badge can reset. */
+const RATINGS_PAGE_SEEN_KEY = "ratings.page_seen";
 
 function vendorReviewKey(id: string, updatedAt: Date) {
   return `vendor.pending_review:${id}:${updatedAt.getTime()}`;
@@ -122,7 +124,7 @@ async function loadAttentionDraft(admin: AuthAdmin) {
       .map((row) => [row.entityId as string, row.action]),
   );
 
-  const [vendorsPendingReview, supportAwaiting] = await Promise.all([
+  const [vendorsPendingReview, supportAwaiting, ratingsUnread] = await Promise.all([
     canVendors
       ? prisma.vendor.count({
           where: { status: "PENDING", emailVerifiedAt: { not: null } },
@@ -133,6 +135,7 @@ async function loadAttentionDraft(admin: AuthAdmin) {
           where: { status: { in: ["OPEN", "AWAITING_SUPPORT"] } },
         })
       : Promise.resolve(0),
+    canRatings ? countRatingsSinceLastVisit(admin.id, since) : Promise.resolve(0),
   ]);
 
   const draft: Omit<AdminAttentionItem, "unread">[] = [
@@ -174,13 +177,26 @@ async function loadAttentionDraft(admin: AuthAdmin) {
     })),
   ].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 
-  return { draft, vendorsPendingReview, supportAwaiting };
+  return { draft, vendorsPendingReview, supportAwaiting, ratingsUnread };
+}
+
+async function countRatingsSinceLastVisit(adminId: string, fallbackSince: Date) {
+  const seen = await prisma.adminNotificationRead.findUnique({
+    where: { adminId_key: { adminId, key: RATINGS_PAGE_SEEN_KEY } },
+    select: { readAt: true },
+  });
+  return prisma.rating.count({
+    where: {
+      status: { not: "DELETED" },
+      createdAt: seen ? { gt: seen.readAt } : { gte: fallbackSince },
+    },
+  });
 }
 
 export async function getAdminAttention(
   admin: AuthAdmin,
 ): Promise<AdminAttention> {
-  const { draft, vendorsPendingReview, supportAwaiting } =
+  const { draft, vendorsPendingReview, supportAwaiting, ratingsUnread } =
     await loadAttentionDraft(admin);
 
   const keys = draft.map((item) => item.key);
@@ -194,9 +210,6 @@ export async function getAdminAttention(
   const readKeys = new Set(reads.map((row) => row.key));
 
   const unreadCount = draft.filter((item) => !readKeys.has(item.key)).length;
-  const ratingsUnread = draft.filter(
-    (item) => item.kind === "rating" && !readKeys.has(item.key),
-  ).length;
   const items = draft.slice(0, LIST_LIMIT).map((item) => ({
     ...item,
     unread: !readKeys.has(item.key),
@@ -209,6 +222,32 @@ export async function getAdminAttention(
     ratingsUnread,
     items,
   };
+}
+
+/** Record that this admin opened Ratings so the sidebar badge can clear. */
+export async function markRatingsPageSeen(admin: AuthAdmin) {
+  if (!hasPermission(admin.role, "ratings.read")) return;
+
+  const now = new Date();
+  await prisma.adminNotificationRead.upsert({
+    where: {
+      adminId_key: { adminId: admin.id, key: RATINGS_PAGE_SEEN_KEY },
+    },
+    create: { adminId: admin.id, key: RATINGS_PAGE_SEEN_KEY, readAt: now },
+    update: { readAt: now },
+  });
+
+  const recentRatings = await prisma.rating.findMany({
+    where: {
+      createdAt: { gte: eventSince() },
+      status: { not: "DELETED" },
+    },
+    select: { id: true },
+  });
+  await markAdminNotificationsRead(
+    admin.id,
+    recentRatings.map((rating) => ratingKey(rating.id)),
+  );
 }
 
 export async function markAdminNotificationsRead(
@@ -230,6 +269,7 @@ export async function markAllAdminNotificationsRead(admin: AuthAdmin) {
     admin.id,
     draft.map((item) => item.key),
   );
+  await markRatingsPageSeen(admin);
   return {
     ...attention,
     unreadCount: 0,

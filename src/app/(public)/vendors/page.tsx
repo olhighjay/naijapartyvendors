@@ -4,7 +4,11 @@ import { LandingHeroSearch } from "@/components/landing/LandingHeroSearch";
 import { VendorCard } from "@/components/vendors/VendorCard";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { listActiveCategories } from "@/services/categories";
-import { searchPublicVendors } from "@/services/vendors";
+import {
+  getPublicMinPriceBounds,
+  searchPublicVendors,
+} from "@/services/vendors";
+import { clampPrice, parsePriceBound } from "@/utils/search";
 
 export const metadata: Metadata = {
   title: "Browse vendors",
@@ -24,6 +28,8 @@ type VendorsPageProps = {
     near?: string;
     lat?: string;
     lng?: string;
+    minPrice?: string;
+    maxPrice?: string;
   }>;
 };
 
@@ -48,6 +54,17 @@ export default async function VendorsPage({ searchParams }: VendorsPageProps) {
       ? params.sort
       : "newest";
   const page = Number(params.page ?? "1") || 1;
+  const priceBounds = await getPublicMinPriceBounds();
+  const parsedMin = parsePriceBound(params.minPrice);
+  const parsedMax = parsePriceBound(params.maxPrice);
+  const clampedMin =
+    parsedMin != null ? clampPrice(parsedMin, priceBounds) : undefined;
+  const clampedMax =
+    parsedMax != null ? clampPrice(parsedMax, priceBounds) : undefined;
+  const minPrice =
+    clampedMin != null && clampedMin > priceBounds.min ? clampedMin : undefined;
+  const maxPrice =
+    clampedMax != null && clampedMax < priceBounds.max ? clampedMax : undefined;
 
   const [categories, result] = await Promise.all([
     listActiveCategories(),
@@ -59,6 +76,8 @@ export default async function VendorsPage({ searchParams }: VendorsPageProps) {
       sort,
       page,
       near,
+      minPrice,
+      maxPrice,
     }),
   ]);
 
@@ -77,6 +96,8 @@ export default async function VendorsPage({ searchParams }: VendorsPageProps) {
       <div className="mt-8">
         <LandingHeroSearch
           softNavigate
+          showKeyword={false}
+          priceBounds={priceBounds}
           categories={categoryOptions}
           defaults={{
             q: params.q,
@@ -87,6 +108,8 @@ export default async function VendorsPage({ searchParams }: VendorsPageProps) {
             near: Boolean(near),
             lat: near ? String(near.lat) : undefined,
             lng: near ? String(near.lng) : undefined,
+            minPrice: minPrice != null ? String(minPrice) : undefined,
+            maxPrice: maxPrice != null ? String(maxPrice) : undefined,
           }}
         />
       </div>

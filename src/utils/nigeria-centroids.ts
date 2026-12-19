@@ -4,7 +4,7 @@
  * this is the offline fallback when the user does not pick one.
  */
 import { NIGERIAN_STATES, getLgasForState, type NigerianState } from "@/utils/nigeria";
-import type { LatLng } from "@/utils/geo";
+import { haversineKm, type LatLng } from "@/utils/geo";
 
 /** State / FCT administrative centres (approx). */
 const STATE_CENTROIDS: Record<NigerianState, LatLng> = {
@@ -130,6 +130,31 @@ export function resolveLgaCentroid(state: string, lga: string): LatLng | null {
   }
 
   return offsetFromName(base, lgaName);
+}
+
+/** Rough Nigeria bounding box, used when reverse geocoding is unavailable. */
+export function isWithinNigeria(point: LatLng) {
+  return (
+    point.latitude >= 4 &&
+    point.latitude <= 14.1 &&
+    point.longitude >= 2.6 &&
+    point.longitude <= 14.7
+  );
+}
+
+/** Nearest state administrative centre. Used only as an offline fallback. */
+export function nearestNigerianState(point: LatLng): NigerianState | null {
+  if (!isWithinNigeria(point)) return null;
+  let best: NigerianState | null = null;
+  let bestKm = Number.POSITIVE_INFINITY;
+  for (const state of NIGERIAN_STATES) {
+    const km = haversineKm(point, STATE_CENTROIDS[state]);
+    if (km < bestKm) {
+      best = state;
+      bestKm = km;
+    }
+  }
+  return best;
 }
 
 export function resolveVendorCoordinates(input: {

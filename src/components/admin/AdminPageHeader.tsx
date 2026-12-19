@@ -1,6 +1,7 @@
 /**
- * Top bar for every admin dashboard page: breadcrumb trail, optional Add CTA,
- * notifications placeholder, and the signed-in admin avatar.
+ * Top bar for every admin dashboard page: mobile nav toggle, optional Add CTA,
+ * a desktop link back to the public website, notifications, and the signed-in admin avatar.
+ * On small screens the website link lives in the account menu instead.
  */
 "use client";
 
@@ -8,7 +9,6 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useAdminNav } from "@/components/admin/admin-nav";
 import { AdminAccountMenu } from "@/components/admin/AdminAccountMenu";
-import { AdminBreadcrumb } from "@/components/admin/AdminBreadcrumb";
 import { AdminNotificationsBell } from "@/components/admin/AdminNotificationsBell";
 import type { AuthAdmin } from "@/types/auth";
 import { resolveAdminPageHeader } from "@/utils/admin-breadcrumb";
@@ -17,13 +17,16 @@ import { useInviteInternalUserDialogStore } from "@/stores/invite-internal-user-
 const addButtonClass =
   "inline-flex h-10 items-center justify-center rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground transition hover:bg-primary/90";
 
+const viewWebsiteClass =
+  "hidden h-10 items-center justify-center gap-1.5 rounded-lg border border-[#efe9dc] bg-white px-3 text-sm font-semibold text-[#4f4963] transition hover:bg-[#f5f2ea] hover:text-primary sm:inline-flex";
+
 export function AdminPageHeader({ admin }: { admin: AuthAdmin }) {
   const pathname = usePathname();
   const { open, toggle } = useAdminNav();
   const openInviteInternalUser = useInviteInternalUserDialogStore(
     (state) => state.openInviteInternalUser,
   );
-  const { breadcrumbs, addHref, addAction, addLabel } = resolveAdminPageHeader(
+  const { addHref, addAction, addLabel } = resolveAdminPageHeader(
     pathname,
     admin.role,
   );
@@ -32,7 +35,7 @@ export function AdminPageHeader({ admin }: { admin: AuthAdmin }) {
 
   return (
     <header className="flex flex-wrap items-center justify-between gap-3 border-b border-[#efe9dc] bg-white px-4 py-4 sm:px-6 lg:px-8">
-      <div className="flex min-w-0 flex-1 items-center gap-2">
+      <div className="flex min-w-0 shrink-0 items-center gap-2 sm:flex-1 sm:shrink">
         <button
           type="button"
           className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-[#7a748c] transition hover:bg-[#f5f2ea] lg:hidden"
@@ -44,9 +47,35 @@ export function AdminPageHeader({ admin }: { admin: AuthAdmin }) {
             <path d="M4 7h16M4 12h16M4 17h16" strokeLinecap="round" />
           </svg>
         </button>
-        <AdminBreadcrumb items={breadcrumbs} />
       </div>
-      <div className="flex shrink-0 items-center gap-2 sm:gap-3">
+      <div className="ml-auto flex shrink-0 items-center gap-2 sm:gap-3">
+        <Link
+          href="/"
+          target="_blank"
+          rel="noopener noreferrer"
+          className={viewWebsiteClass}
+          title="Visit website"
+        >
+          <svg
+            viewBox="0 0 24 24"
+            className="h-4 w-4 shrink-0"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.8"
+            aria-hidden="true"
+          >
+            <path
+              d="M14 5h5v5M19 5l-8 8"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+            <path
+              d="M11 6H7a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2v-4"
+              strokeLinecap="round"
+            />
+          </svg>
+          Visit website
+        </Link>
         {addHref ? (
           <Link href={addHref} className={addButtonClass}>
             {label}

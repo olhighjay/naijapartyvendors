@@ -1,3 +1,4 @@
+import { headers } from "next/headers";
 import { AdminAttentionProvider } from "@/components/admin/admin-attention";
 import { AdminIdleLogout } from "@/components/admin/AdminIdleLogout";
 import { AdminNavProvider } from "@/components/admin/admin-nav";
@@ -5,7 +6,10 @@ import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
 import { AdminScrollLock } from "@/components/admin/AdminScrollLock";
 import { AdminSidebar } from "@/components/admin/AdminSidebar";
 import { requireAdmin } from "@/lib/auth";
-import { getAdminAttention } from "@/services/admin-attention";
+import {
+  getAdminAttention,
+  markRatingsPageSeen,
+} from "@/services/admin-attention";
 
 export const dynamic = "force-dynamic";
 
@@ -15,6 +19,10 @@ export default async function AdminDashboardLayout({
   children: React.ReactNode;
 }>) {
   const admin = await requireAdmin();
+  const pathname = (await headers()).get("x-pathname") ?? "";
+  if (pathname === "/admin/ratings") {
+    await markRatingsPageSeen(admin);
+  }
   const attention = await getAdminAttention(admin);
 
   return (

@@ -105,7 +105,7 @@ const FAQ_ITEMS = [
   {
     question: "How do I find a vendor?",
     answer:
-      "Use search and filters for category, state, or business name. You can also browse categories from the home page and open any approved profile for photos, pricing notes, and ratings.",
+      "Use search and filters for category, state, or LGA. You can also browse categories from the home page and open any approved profile for photos, pricing notes, and ratings.",
   },
   {
     question: "How do I contact a vendor?",
@@ -204,6 +204,7 @@ export default async function HomePage() {
 
         <div className="relative z-10 mx-auto -mt-8 max-w-6xl px-4 sm:-mt-10">
           <LandingHeroSearch
+            showKeyword={false}
             categories={categories.map((c) => ({
               id: c.id,
               slug: c.slug,

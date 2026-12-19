@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
+  canonicalNigerianState,
   getLgasForState,
   isNigerianState,
   isValidLga,
   NIGERIAN_STATES,
 } from "@/utils/nigeria";
+import { nearestNigerianState } from "@/utils/nigeria-centroids";
 
 describe("Nigerian states", () => {
   it("includes Lagos and FCT", () => {
@@ -15,6 +17,22 @@ describe("Nigerian states", () => {
   it("validates known states", () => {
     expect(isNigerianState("Lagos")).toBe(true);
     expect(isNigerianState("California")).toBe(false);
+  });
+
+  it("maps reverse-geocoded place names onto canonical states", () => {
+    expect(canonicalNigerianState("Lagos State")).toBe("Lagos");
+    expect(canonicalNigerianState("Federal Capital Territory")).toBe("FCT");
+    expect(canonicalNigerianState("Abuja")).toBe("FCT");
+    expect(canonicalNigerianState("California")).toBeNull();
+  });
+
+  it("picks the nearest state for a Nigerian coordinate", () => {
+    expect(
+      nearestNigerianState({ latitude: 6.5244, longitude: 3.3792 }),
+    ).toBe("Lagos");
+    expect(
+      nearestNigerianState({ latitude: 51.5074, longitude: -0.1278 }),
+    ).toBeNull();
   });
 });
 

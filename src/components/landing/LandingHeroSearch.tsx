@@ -12,7 +12,12 @@ import {
   type FormEvent,
 } from "react";
 import { useRouter } from "next/navigation";
+import { PriceRangeSlider } from "@/components/vendors/PriceRangeSlider";
 import { NIGERIAN_STATES, getLgasForState } from "@/utils/nigeria";
+import {
+  clampPrice,
+  type PriceRangeBounds,
+} from "@/utils/search";
 import { useToastStore } from "@/stores/toast-store";
 
 type CategoryOption = { id: string; slug: string; name: string };
@@ -27,6 +32,8 @@ export type VendorSearchDefaults = {
   near?: boolean;
   lat?: string;
   lng?: string;
+  minPrice?: string;
+  maxPrice?: string;
 };
 
 function ChevronDown() {
@@ -51,6 +58,7 @@ function ChevronDown() {
 function buildVendorsQuery(
   form: HTMLFormElement,
   near: { lat: string; lng: string } | null,
+  priceBounds?: PriceRangeBounds,
 ) {
   const data = new FormData(form);
   const qs = new URLSearchParams();
@@ -68,6 +76,16 @@ function buildVendorsQuery(
       if (value) qs.set(key, value);
     }
   }
+  if (priceBounds) {
+    const minPrice = Number(data.get("minPrice"));
+    const maxPrice = Number(data.get("maxPrice"));
+    if (Number.isFinite(minPrice) && minPrice > priceBounds.min) {
+      qs.set("minPrice", String(Math.round(minPrice)));
+    }
+    if (Number.isFinite(maxPrice) && maxPrice < priceBounds.max) {
+      qs.set("maxPrice", String(Math.round(maxPrice)));
+    }
+  }
   return qs;
 }
 
@@ -75,11 +93,16 @@ export function LandingHeroSearch({
   categories,
   defaults,
   softNavigate = false,
+  showKeyword = true,
+  priceBounds,
 }: {
   categories: CategoryOption[];
   defaults?: VendorSearchDefaults;
   /** Soft client navigation on /vendors (no full document reload). */
   softNavigate?: boolean;
+  /** Homepage and /vendors hide free text; /vendors also shows price range. */
+  showKeyword?: boolean;
+  priceBounds?: PriceRangeBounds;
 }) {
   const router = useRouter();
   const showToast = useToastStore((state) => state.showToast);
@@ -95,6 +118,18 @@ export function LandingHeroSearch({
   const shouldScrollRef = useRef(false);
   const wasPendingRef = useRef(false);
   const lgas = useMemo(() => (state ? getLgasForState(state) : []), [state]);
+  const initialMin = priceBounds
+    ? clampPrice(Number(defaults?.minPrice ?? priceBounds.min), priceBounds)
+    : 0;
+  const initialMax = priceBounds
+    ? clampPrice(Number(defaults?.maxPrice ?? priceBounds.max), priceBounds)
+    : 0;
+  const [priceMin, setPriceMin] = useState(
+    priceBounds ? Math.min(initialMin, initialMax) : 0,
+  );
+  const [priceMax, setPriceMax] = useState(
+    priceBounds ? Math.max(initialMin, initialMax) : 0,
+  );
 
   useEffect(() => {
     setNearMe(Boolean(defaults?.near));
@@ -104,7 +139,27 @@ export function LandingHeroSearch({
         : null,
     );
     setState(defaults?.state ?? "");
-  }, [defaults?.near, defaults?.lat, defaults?.lng, defaults?.state]);
+    if (priceBounds) {
+      const nextMin = clampPrice(
+        Number(defaults?.minPrice ?? priceBounds.min),
+        priceBounds,
+      );
+      const nextMax = clampPrice(
+        Number(defaults?.maxPrice ?? priceBounds.max),
+        priceBounds,
+      );
+      setPriceMin(Math.min(nextMin, nextMax));
+      setPriceMax(Math.max(nextMin, nextMax));
+    }
+  }, [
+    defaults?.near,
+    defaults?.lat,
+    defaults?.lng,
+    defaults?.state,
+    defaults?.minPrice,
+    defaults?.maxPrice,
+    priceBounds,
+  ]);
 
   useEffect(() => {
     if (wasPendingRef.current && !isPending && shouldScrollRef.current) {
@@ -117,7 +172,7 @@ export function LandingHeroSearch({
   }, [isPending]);
 
   function navigateWithForm(form: HTMLFormElement, near: { lat: string; lng: string } | null) {
-    const qs = buildVendorsQuery(form, near);
+    const qs = buildVendorsQuery(form, near, priceBounds);
     const href = qs.toString() ? `/vendors?${qs.toString()}` : "/vendors";
     shouldScrollRef.current = true;
     startTransition(() => {
@@ -131,7 +186,6 @@ export function LandingHeroSearch({
   }
 
   function toggleNearMe(checked: boolean, form: HTMLFormElement | null) {
-    if (!softNavigate) return;
     if (!checked) {
       setNearMe(false);
       setNearCoords(null);
@@ -165,7 +219,8 @@ export function LandingHeroSearch({
     );
   }
 
-  const locationDisabled = softNavigate && nearMe;
+  const showNearMe = !showKeyword;
+  const locationDisabled = nearMe;
 
   return (
     <form
@@ -174,7 +229,7 @@ export function LandingHeroSearch({
       onSubmit={softNavigate ? onSoftSubmit : undefined}
       className="flex flex-col gap-3 rounded-[24px] bg-white p-3 shadow-[0_18px_50px_rgba(28,91,78,0.12)] ring-1 ring-black/5"
     >
-      {softNavigate ? (
+      {showNearMe ? (
         <div className="flex items-center justify-between gap-3 px-2 pt-1 sm:justify-start">
           <span
             id="near-me-label"
@@ -217,22 +272,28 @@ export function LandingHeroSearch({
           </>
         ) : null}
 
-        <label className="flex min-w-0 flex-[1.15] items-center gap-2 px-3 py-2 lg:px-2">
-          <span className="min-w-0 flex-1">
-            <span className="block text-[11px] font-bold uppercase tracking-[0.04em] text-foreground">
-              What do you need?
-            </span>
-            <input
-              name="q"
-              defaultValue={defaults?.q ?? ""}
-              placeholder="e.g Photographer"
-              className="mt-0.5 w-full border-0 bg-transparent p-0 text-sm text-foreground outline-none placeholder:text-[#8b93a7]"
-            />
-          </span>
-          <ChevronDown />
-        </label>
+        {showKeyword ? (
+          <>
+            <label className="flex min-w-0 flex-[1.15] items-center gap-2 px-3 py-2 lg:px-2">
+              <span className="min-w-0 flex-1">
+                <span className="block text-[11px] font-bold uppercase tracking-[0.04em] text-foreground">
+                  What do you need?
+                </span>
+                <input
+                  name="q"
+                  defaultValue={defaults?.q ?? ""}
+                  placeholder="e.g Photographer"
+                  className="mt-0.5 w-full border-0 bg-transparent p-0 text-sm text-foreground outline-none placeholder:text-[#8b93a7]"
+                />
+              </span>
+              <ChevronDown />
+            </label>
 
-        <div className="hidden h-10 w-px bg-border lg:block" />
+            <div className="hidden h-10 w-px bg-border lg:block" />
+          </>
+        ) : defaults?.q ? (
+          <input type="hidden" name="q" value={defaults.q} />
+        ) : null}
 
         <label className="relative flex min-w-0 flex-1 items-center gap-2 px-3 py-2 lg:px-3">
           <span className="min-w-0 flex-1">
@@ -269,7 +330,7 @@ export function LandingHeroSearch({
               value={locationDisabled ? "" : state}
               onChange={(event) => setState(event.target.value)}
               disabled={locationDisabled}
-              className="mt-0.5 w-full appearance-none border-0 bg-transparent p-0 text-sm text-[#8b93a7] outline-none disabled:cursor-not-allowed"
+              className="mt-0.5 w-full appearance-none border-0 bg-transparent p-0 text-sm text-[#8b93a7] outline-none disabled:cursor-not-allowed disabled:opacity-60"
             >
               <option value="">Click here to select</option>
               {NIGERIAN_STATES.map((item) => (
@@ -313,9 +374,26 @@ export function LandingHeroSearch({
           <ChevronDown />
         </label>
 
+        {priceBounds ? (
+          <>
+            <div className="hidden h-10 w-px bg-border lg:block" />
+            <div className="relative flex min-w-0 flex-1 items-center px-3 py-2 lg:px-3">
+              <PriceRangeSlider
+                bounds={priceBounds}
+                minValue={priceMin}
+                maxValue={priceMax}
+                onChange={({ min, max }) => {
+                  setPriceMin(min);
+                  setPriceMax(max);
+                }}
+              />
+            </div>
+          </>
+        ) : null}
+
         <button
           type="submit"
-          disabled={softNavigate && (isPending || locating)}
+          disabled={locating || (softNavigate && isPending)}
           className="inline-flex min-h-12 shrink-0 items-center justify-center rounded-full bg-primary px-7 text-sm font-semibold text-primary-foreground transition hover:bg-primary/90 disabled:cursor-wait disabled:opacity-80 lg:min-h-[3.25rem]"
         >
           {softNavigate && isPending ? "Fetching..." : "Search Vendor"}
