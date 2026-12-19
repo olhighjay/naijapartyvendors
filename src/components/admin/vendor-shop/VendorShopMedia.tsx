@@ -36,7 +36,7 @@ export function VendorShopMedia({
 
   return (
     <>
-      <div className="grid gap-10 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,0.55fr)] lg:gap-10 xl:gap-12">
+      <div className="grid min-w-0 grid-cols-1 gap-10 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,0.55fr)] lg:gap-10 xl:gap-12">
         <div className="min-w-0 space-y-8">
           {identity}
           <VendorShopBanner

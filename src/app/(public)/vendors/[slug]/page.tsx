@@ -182,7 +182,7 @@ export default async function VendorProfilePage({ params }: PageProps) {
               />
             </div>
             {/* Sticky mobile contact + share */}
-            <div className="fixed inset-x-0 z-30 border-t border-border bg-surface p-3 lg:hidden" style={{ bottom: "var(--cookie-banner-height, 0px)" }}>
+            <div className="fixed inset-x-0 z-30 border-t border-border bg-surface/45 p-3 backdrop-blur-md lg:hidden" style={{ bottom: "var(--cookie-banner-height, 0px)" }}>
               <div className="flex gap-2">
                 <ContactVendorButton vendorId={vendor.id} className="flex-1" />
                 <ShareVendorButton
