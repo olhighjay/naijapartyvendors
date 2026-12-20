@@ -1,3 +1,5 @@
+import { stripHtml } from "@/utils/html";
+
 /** City (optional), LGA, and state for cards and profiles. */
 export function formatVendorLocality(vendor: {
   city?: string | null;
@@ -42,10 +44,7 @@ export function formatRating(rating: number): string {
 
 /** Cut text to `maxLength` characters on a word boundary, adding an ellipsis. */
 export function truncate(text: string, maxLength: number): string {
-  const clean = text
-    .replace(/<[^>]+>/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
+  const clean = stripHtml(text);
   if (clean.length <= maxLength) return clean;
 
   const slice = clean.slice(0, maxLength);

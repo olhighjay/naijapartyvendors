@@ -38,18 +38,35 @@ const ALLOWED_ATTR = [
   "size",
 ];
 
-/** Plain text from HTML (for validation, cards, search-friendly previews). */
-export function stripHtml(html: string): string {
-  return html
-    .replace(/<br\s*\/?>/gi, " ")
-    .replace(/<\/(p|div|li|h\d|blockquote)>/gi, " ")
-    .replace(/<[^>]+>/g, " ")
+function decodeHtmlEntities(text: string): string {
+  return text
     .replace(/&nbsp;/gi, " ")
-    .replace(/&amp;/gi, "&")
+    .replace(/&quot;/gi, '"')
+    .replace(/&apos;|&#0*39;/gi, "'")
     .replace(/&lt;/gi, "<")
     .replace(/&gt;/gi, ">")
-    .replace(/\s+/g, " ")
-    .trim();
+    .replace(/&#(\d+);/g, (match, value: string) => {
+      const code = Number(value);
+      return Number.isInteger(code) && code >= 0 && code <= 0x10ffff
+        ? String.fromCodePoint(code)
+        : match;
+    })
+    .replace(/&#x([0-9a-f]+);/gi, (match, value: string) => {
+      const code = Number.parseInt(value, 16);
+      return Number.isInteger(code) && code >= 0 && code <= 0x10ffff
+        ? String.fromCodePoint(code)
+        : match;
+    })
+    .replace(/&amp;/gi, "&");
+}
+
+/** Plain text from HTML (for validation, cards, search-friendly previews). */
+export function stripHtml(html: string): string {
+  const withoutTags = html
+    .replace(/<br\s*\/?>/gi, " ")
+    .replace(/<\/(p|div|li|h\d|blockquote)>/gi, " ")
+    .replace(/<[^>]+>/g, " ");
+  return decodeHtmlEntities(withoutTags).replace(/\s+/g, " ").trim();
 }
 
 /** Sanitize rich-text HTML for safe storage and display. */
